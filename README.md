@@ -43,7 +43,7 @@ To change the server, remove the source in Grayjay. Then install it again from t
 
 Grayjay opens the login page of the plugin in a login window. You sign in on that page. The page sends your password and your token only to your Jellyfin server.
 
-1. Enter the address of your server. The page fills in the address that you used last time.
+1. Enter the address of your server. If the configuration proxy filled in the server address (see [Limit the hosts](#limit-the-hosts)), the page shows that address. Otherwise, the page fills in the address that you used last time.
 2. Choose how to sign in.
 
 To sign in with Quick Connect:
@@ -70,7 +70,11 @@ By default, the configuration has `"allowUrls": ["everywhere"]`, so the plugin c
 
 To limit the plugin to hosts that you know, set the build variable `ALLOW_URLS` to a comma-separated list of host names, for example `jf.example.org`. An entry that starts with a dot, such as `.example.org`, also allows the subdomains.
 
-To limit each user to their own server, set `ALLOW_URLS` to `__SERVER_HOST__`. Then serve `JellyfinConfig.json` through a proxy that replaces `__SERVER_HOST__` with the host of the `server` argument of the request. The host has no scheme and no port. If the argument is missing or is not a valid https address, the proxy must leave the placeholder in the file. A host name with underscores is not valid, so the plugin then reaches no server. For nginx, use a `map` and `sub_filter`:
+To limit each user to their own server, set `ALLOW_URLS` to `__SERVER_HOST__`. Then serve `JellyfinConfig.json` through a proxy that replaces `__SERVER_HOST__` with the host of the `server` argument of the request. The host has no scheme and no port. If the argument is missing or is not a valid https address, the proxy must leave the placeholder in the file. A host name with underscores is not valid, so the plugin then reaches no server.
+
+The same proxy can also fill in the server address on the login page. The login address in the configuration is `{PAGES_URL}/login?server=__SERVER_URL__`. If the proxy replaces `__SERVER_URL__` with the `server` argument, Grayjay opens the login page with the address of the server of the user. The proxy must replace the value only if it is an https address that has only letters, digits and the characters `.-_~:/` (or `%3A` and `%2F`). Such a value cannot end the JSON string. Without a replacement, the login page ignores the placeholder and fills in the address that the user entered last time.
+
+For nginx, use two `map` blocks and `sub_filter`. `sub_filter_once off` is necessary, because the configuration has the login address twice:
 
 ```
 map $arg_server $jellyfin_server_host {
@@ -78,15 +82,22 @@ map $arg_server $jellyfin_server_host {
     "~*^https(?:%3A|:)(?:%2F|/)(?:%2F|/)(?<jfhost>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?:(?:%3A|:)[0-9]+)?(?:(?:%2F|/).*)?$" $jfhost;
 }
 
+map $arg_server $jellyfin_server_url {
+    default __SERVER_URL__;
+    "~*^https(?:%3A|:)(?:%2F|/)(?:%2F|/)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?:(?:%3A|:)[0-9]+)?(?:(?:%2F|/)[a-z0-9._~-]*)*$" $arg_server;
+}
+
 location = /jellyfin/plugin/JellyfinConfig.json {
     proxy_pass http://s3_backend;
     proxy_set_header Accept-Encoding "";
     sub_filter_types application/json;
+    sub_filter_once off;
     sub_filter __SERVER_HOST__ $jellyfin_server_host;
+    sub_filter __SERVER_URL__ $jellyfin_server_url;
 }
 ```
 
-The file `SHA256SUMS` covers the configuration with the placeholder. A configuration that the proxy changed does not match it. Grayjay checks only the signature of the script, so the change does not break the install.
+The file `SHA256SUMS` covers the configuration with the placeholders. A configuration that the proxy changed does not match it. Grayjay checks only the signature of the script, so the change does not break the install.
 
 ## Build the plugin
 

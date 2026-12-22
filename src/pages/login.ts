@@ -167,6 +167,23 @@ function randomHex(): string {
     return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
 }
 
+/** The placeholder that a proxy replaces with the server address when it serves the configuration. */
+const SERVER_URL_PLACEHOLDER = "__SERVER_URL__"
+
+/**
+ * The address for the server field: the `server` argument of the login address if it is a valid https address,
+ * otherwise the address that the page saved after the last sign-in. Grayjay opens the login page with the argument
+ * when a proxy filled it in the configuration.
+ */
+export function initialServer(search: string, saved: string | null): string {
+    const argument = new URLSearchParams(search).get("server")
+    if (argument !== null && argument !== SERVER_URL_PLACEHOLDER) {
+        const server = normalizeServer(argument)
+        if (server.ok) return server.url
+    }
+    return saved ?? ""
+}
+
 export function startLoginPage(doc: Document, doneUrl: string, version: string): void {
     const field = element<HTMLInputElement>(doc, "server")
     const quickConnect = element<HTMLButtonElement>(doc, "quick-connect")
@@ -199,7 +216,7 @@ export function startLoginPage(doc: Document, doneUrl: string, version: string):
         now: Date.now,
     })
 
-    field.value = localStorage.getItem("jellyfin.server") ?? ""
+    field.value = initialServer(location.search, localStorage.getItem("jellyfin.server"))
     let running: AbortController | undefined
 
     /** Cancels whichever flow runs and starts a new one. */

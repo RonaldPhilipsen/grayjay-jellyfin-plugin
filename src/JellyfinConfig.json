@@ -15,12 +15,12 @@
   "allowEval": false,
   "allowUrls": ["everywhere"],
   "authentication": {
-    "loginUrl": "__PAGES_URL__/login",
+    "loginUrl": "__PAGES_URL__/login?server=__SERVER_URL__",
     "completionUrl": "__PAGES_URL__/login/done?*",
     "headersToFind": ["Authorization"]
   },
   "authenticationDesktop": {
-    "loginUrl": "__PAGES_URL__/login",
+    "loginUrl": "__PAGES_URL__/login?server=__SERVER_URL__",
     "completionUrl": "__PAGES_URL__/login/done?*",
     "headersToFind": ["Authorization"]
   },

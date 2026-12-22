@@ -21,12 +21,13 @@ test("renderConfig fills the plugin and pages addresses", () => {
     assert.equal(config.constants, undefined)
     assert.deepEqual(config.allowUrls, ["everywhere"])
     assert.equal(config.platformUrl, "https://jellyfin.org")
-    assert.equal(config.authentication.loginUrl, "https://pages.test/jellyfin/login")
+    assert.equal(config.authentication.loginUrl, "https://pages.test/jellyfin/login?server=__SERVER_URL__")
     assert.equal(config.authentication.completionUrl, "https://pages.test/jellyfin/login/done?*")
     assert.deepEqual(config.authenticationDesktop, config.authentication)
     assert.equal(config.repositoryUrl, "https://pages.test/jellyfin")
     assert.equal(config.authorUrl, "https://pages.test/jellyfin")
-    assert.ok(!out.includes("__"))
+    // Only the placeholder that the proxy fills in stays.
+    assert.ok(!out.replaceAll("__SERVER_URL__", "").includes("__"))
 })
 
 test("pluginVersion turns a release version into the whole number that Grayjay needs", () => {

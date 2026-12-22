@@ -1,7 +1,18 @@
 // @vitest-environment happy-dom
 import assert from "node:assert/strict"
 import { afterEach, test, vi } from "vitest"
-import { authHeader, deviceId, deviceName, finishLogin, LoginError, loginMessage, passwordLogin, quickConnectLogin, startLoginPage } from "./login.ts"
+import {
+    authHeader,
+    deviceId,
+    deviceName,
+    finishLogin,
+    initialServer,
+    LoginError,
+    loginMessage,
+    passwordLogin,
+    quickConnectLogin,
+    startLoginPage,
+} from "./login.ts"
 import type { Deps, Device } from "./login.ts"
 
 const server = "https://jf.test"
@@ -352,4 +363,34 @@ test("the server is not saved after a failed check", async () => {
     document.getElementById("sign-in")?.click()
     await vi.waitFor(() => assert.match(document.getElementById("message")?.textContent ?? "", /HTTP 404/))
     assert.equal(localStorage.getItem("jellyfin.server"), null)
+})
+
+test("initialServer prefers a valid server argument over the saved address", () => {
+    assert.equal(initialServer("?server=https%3A%2F%2Fjf.example%3A8920%2Fjf", "https://old.example"), "https://jf.example:8920/jf")
+    assert.equal(initialServer("?server=https://jf.example/web/", null), "https://jf.example")
+})
+
+test("initialServer keeps the saved address when the argument is missing, unfilled or not https", () => {
+    assert.equal(initialServer("", "https://old.example"), "https://old.example")
+    assert.equal(initialServer("?server=__SERVER_URL__", "https://old.example"), "https://old.example")
+    assert.equal(initialServer("?server=http%3A%2F%2Fjf.example", "https://old.example"), "https://old.example")
+    assert.equal(initialServer("?server=", null), "")
+    assert.equal(initialServer("", null), "")
+})
+
+/** Sets the address of the test page. happy-dom offers this, but its type is not in the DOM types. */
+function setPageUrl(url: string): void {
+    ;(window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url)
+}
+
+test("the login page fills the server field from the server argument", () => {
+    pageHtml()
+    localStorage.setItem("jellyfin.server", "https://old.example")
+    setPageUrl("https://pages.test/login?server=https%3A%2F%2Fjf.example")
+    try {
+        startLoginPage(document, doneUrl, "2")
+        assert.equal((document.getElementById("server") as HTMLInputElement).value, "https://jf.example")
+    } finally {
+        setPageUrl("about:blank")
+    }
 })
