@@ -4,7 +4,29 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { build as rolldown } from "rolldown"
 
-export type BuildEnv = { PLUGIN_URL?: string | undefined; PAGES_URL?: string | undefined }
+export type BuildEnv = { PLUGIN_URL?: string | undefined; PAGES_URL?: string | undefined; ALLOW_URLS?: string | undefined }
+
+/**
+ * The placeholder that a proxy replaces with the host of the `server` argument when it serves the configuration.
+ * The underscores make it an invalid host name, so a configuration that nobody filled in allows no host.
+ */
+export const SERVER_HOST_PLACEHOLDER = "__SERVER_HOST__"
+
+/**
+ * Reads ALLOW_URLS: a comma-separated list of host names (`.example.org` also allows its subdomains),
+ * `everywhere`, or the server host placeholder. Without a value, it returns undefined.
+ */
+function readAllowUrls(value: string | undefined): string[] | undefined {
+    if (value === undefined || value.trim() === "") return undefined
+    const entries = value.split(",").map((entry) => entry.trim())
+    for (const entry of entries) {
+        if (entry === "everywhere" || entry === SERVER_HOST_PLACEHOLDER) continue
+        if (!/^\.?[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*$/.test(entry)) {
+            throw new Error(`ALLOW_URLS entry "${entry}" is not a host name, "everywhere" or ${SERVER_HOST_PLACEHOLDER}`)
+        }
+    }
+    return entries
+}
 
 function trimSlash(value: string): string {
     return value.replace(/\/+$/, "")
@@ -52,9 +74,13 @@ export function renderConfig(template: string, env: BuildEnv, options: { allowHt
     // The plugin address is checked here too, so that a build without it fails early.
     const { pagesUrl } = readAddresses(env, options.allowHttp ?? false)
     const values: Record<string, string> = { __PAGES_URL__: pagesUrl }
+    const allowUrls = readAllowUrls(env.ALLOW_URLS)
     const text = template.replace(/__[A-Z_]+__/g, (name) => values[name] ?? name)
-    if (options.version === undefined) return text
-    return JSON.stringify({ ...(JSON.parse(text) as object), version: options.version }, null, 2) + "\n"
+    if (options.version === undefined && allowUrls === undefined) return text
+    const config = JSON.parse(text) as Record<string, unknown>
+    if (allowUrls !== undefined) config["allowUrls"] = allowUrls
+    if (options.version !== undefined) config["version"] = options.version
+    return JSON.stringify(config, null, 2) + "\n"
 }
 
 /** Puts the script in place of the marker in the page. Throws if the script could end the script element early. */
@@ -94,7 +120,7 @@ async function bundlePage(entry: string): Promise<string> {
 }
 
 /** Writes the install page, the login page, and the done page into `outDir`. */
-export async function buildPages(outDir: string, env: Required<BuildEnv>, version: number, options: { allowHttp?: boolean } = {}): Promise<void> {
+export async function buildPages(outDir: string, env: Required<Pick<BuildEnv, "PLUGIN_URL" | "PAGES_URL">>, version: number, options: { allowHttp?: boolean } = {}): Promise<void> {
     const { pluginUrl, pagesUrl } = readAddresses(env, options.allowHttp ?? false)
     const site = siteName(pagesUrl)
     const values: Record<string, string> = {

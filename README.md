@@ -57,6 +57,30 @@ If the login page cannot reach your server, the server administrator must permit
 
 If you choose Logout in Grayjay, Grayjay removes the login. You must sign in again on the login page.
 
+## Limit the hosts
+
+By default, the configuration has `"allowUrls": ["everywhere"]`, so the plugin can reach every host. Grayjay warns about this when you install the plugin. The build cannot know the server of each user, because the user chooses the server in the install link.
+
+To limit the plugin to hosts that you know, set the build variable `ALLOW_URLS` to a comma-separated list of host names, for example `jf.example.org`. An entry that starts with a dot, such as `.example.org`, also allows the subdomains.
+
+To limit each user to their own server, set `ALLOW_URLS` to `__SERVER_HOST__`. Then serve `JellyfinConfig.json` through a proxy that replaces `__SERVER_HOST__` with the host of the `server` argument of the request. The host has no scheme and no port. If the argument is missing or is not a valid https address, the proxy must leave the placeholder in the file. A host name with underscores is not valid, so the plugin then reaches no server. For nginx, use a `map` and `sub_filter`:
+
+```
+map $arg_server $jellyfin_server_host {
+    default __SERVER_HOST__;
+    "~*^https(?:%3A|:)(?:%2F|/)(?:%2F|/)(?<jfhost>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?:(?:%3A|:)[0-9]+)?(?:(?:%2F|/).*)?$" $jfhost;
+}
+
+location = /jellyfin/plugin/JellyfinConfig.json {
+    proxy_pass http://s3_backend;
+    proxy_set_header Accept-Encoding "";
+    sub_filter_types application/json;
+    sub_filter __SERVER_HOST__ $jellyfin_server_host;
+}
+```
+
+The file `SHA256SUMS` covers the configuration with the placeholder. A configuration that the proxy changed does not match it. Grayjay checks only the signature of the script, so the change does not break the install.
+
 ## Build the plugin
 
 Before you build, install [mise](https://mise.jdx.dev). mise is a program that installs the tools of a project. You also need `openssl` and `jq` to sign the plugin.

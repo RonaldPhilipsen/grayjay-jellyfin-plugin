@@ -45,6 +45,22 @@ test("renderConfig sets the version when it gets one", () => {
     assert.equal(JSON.parse(renderConfig(template, env)).version, JSON.parse(template).version)
 })
 
+test("renderConfig sets allowUrls from ALLOW_URLS", () => {
+    const allow = (value: string): unknown => JSON.parse(renderConfig(template, { ...env, ALLOW_URLS: value })).allowUrls
+    assert.deepEqual(allow("__SERVER_HOST__"), ["__SERVER_HOST__"])
+    assert.deepEqual(allow(" jf.example.org , .example.net "), ["jf.example.org", ".example.net"])
+    assert.deepEqual(allow("everywhere"), ["everywhere"])
+    assert.deepEqual(JSON.parse(renderConfig(template, { ...env, ALLOW_URLS: "" })).allowUrls, ["everywhere"])
+    // The version stays when ALLOW_URLS changes the file.
+    assert.equal(JSON.parse(renderConfig(template, { ...env, ALLOW_URLS: "jf.example.org" }, { version: 3000 })).version, 3000)
+})
+
+test("renderConfig refuses an ALLOW_URLS entry that is not a host name", () => {
+    for (const bad of ["https://jf.example.org", "jf.example.org/path", "jf.example.org:8096", "a b", '""', ",", "__OTHER__"]) {
+        assert.throws(() => renderConfig(template, { ...env, ALLOW_URLS: bad }), /ALLOW_URLS/, bad)
+    }
+})
+
 test("renderConfig names the missing variable", () => {
     assert.throws(() => renderConfig(template, { PAGES_URL: env.PAGES_URL }), /PLUGIN_URL is not set/)
     assert.throws(() => renderConfig(template, { PLUGIN_URL: env.PLUGIN_URL }), /PAGES_URL is not set/)

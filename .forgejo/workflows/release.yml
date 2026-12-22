@@ -82,6 +82,8 @@ jobs:
           PLUGIN_URL: ${{ vars.PLUGIN_URL }}
           PAGES_URL: ${{ vars.PAGES_URL }}
           RELEASE_VERSION: ${{ env.VERSION }}
+          # Optional. Without it, the plugin can reach every host. See "Limit the hosts" in the README.
+          ALLOW_URLS: ${{ vars.ALLOW_URLS }}
         run: aube run build
 
       - name: Sign
