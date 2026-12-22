@@ -2,9 +2,9 @@
   "name": "Jellyfin",
   "description": "Shows your Jellyfin library in Grayjay.",
   "author": "Ronald Philipsen",
-  "authorUrl": "__PAGES_URL__",
+  "authorUrl": "https://rphilipsen.nl/grayjay-jellyfin/",
   "platformUrl": "https://jellyfin.org",
-  "repositoryUrl": "__PAGES_URL__",
+  "repositoryUrl": "https://rphilipsen.nl/grayjay-jellyfin/",
   "scriptUrl": "./JellyfinScript-2.js",
   "iconUrl": "./JellyfinIcon.png",
   "version": 2,
@@ -15,13 +15,13 @@
   "allowEval": false,
   "allowUrls": ["everywhere"],
   "authentication": {
-    "loginUrl": "__PAGES_URL__/login?server=__SERVER_URL__",
-    "completionUrl": "__PAGES_URL__/login/done?*",
+    "loginUrl": "https://rphilipsen.nl/grayjay-jellyfin/login/?server=__SERVER_URL__",
+    "completionUrl": "https://rphilipsen.nl/grayjay-jellyfin/login/done/*",
     "headersToFind": ["Authorization"]
   },
   "authenticationDesktop": {
-    "loginUrl": "__PAGES_URL__/login?server=__SERVER_URL__",
-    "completionUrl": "__PAGES_URL__/login/done?*",
+    "loginUrl": "https://rphilipsen.nl/grayjay-jellyfin/login/?server=__SERVER_URL__",
+    "completionUrl": "https://rphilipsen.nl/grayjay-jellyfin/login/done/*",
     "headersToFind": ["Authorization"]
   },
   "settings": [

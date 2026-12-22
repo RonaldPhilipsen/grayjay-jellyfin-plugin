@@ -71,8 +71,6 @@ jobs:
       # The build turns RELEASE_VERSION into the whole number that Grayjay needs, for example 0.1.0 into 1000.
       - name: Build
         env:
-          PLUGIN_URL: ${{ vars.PLUGIN_URL }}
-          PAGES_URL: ${{ vars.PAGES_URL }}
           RELEASE_VERSION: ${{ env.VERSION }}
           # Optional. Without it, the plugin can reach every host. See "Limit the hosts" in the README.
           ALLOW_URLS: ${{ vars.ALLOW_URLS }}
@@ -104,9 +102,9 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/cosign" version
 
-      # Each folder gets a SHA256SUMS file, its cosign bundle and the public key. Users check a file with:
+      # The plugin files get a SHA256SUMS file, its cosign bundle and the public key. Users check a file with:
       # cosign verify-blob --key cosign.pub --bundle SHA256SUMS.cosign.bundle SHA256SUMS && sha256sum -c SHA256SUMS
-      - name: Sign the plugin files and the pages with cosign
+      - name: Sign the plugin files with cosign
         env:
           COSIGN_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
@@ -116,20 +114,11 @@ jobs:
             echo "The secret COSIGN_PRIVATE_KEY does not match cosign.pub in the repository."
             exit 1
           fi
-          sign_folder() {
-            (
-              cd "$1"
-              cosign sign-blob --yes --key env://COSIGN_KEY --bundle SHA256SUMS.cosign.bundle SHA256SUMS
-              cp "$RUNNER_TEMP/cosign.pub" cosign.pub
-              cosign verify-blob --key cosign.pub --bundle SHA256SUMS.cosign.bundle SHA256SUMS
-            )
-          }
-          (cd build && sha256sum JellyfinConfig.json "$SCRIPT" JellyfinIcon.png > SHA256SUMS)
-          sign_folder build
-          # The list is made before any signature file exists, so it never names itself.
-          (cd build/pages && find . -type f -print0 | sort -z | xargs -0 sha256sum | sed 's#  \./#  #' > "$RUNNER_TEMP/SHA256SUMS")
-          mv "$RUNNER_TEMP/SHA256SUMS" build/pages/SHA256SUMS
-          sign_folder build/pages
+          cd build
+          sha256sum JellyfinConfig.json "$SCRIPT" JellyfinIcon.png > SHA256SUMS
+          cosign sign-blob --yes --key env://COSIGN_KEY --bundle SHA256SUMS.cosign.bundle SHA256SUMS
+          cp "$RUNNER_TEMP/cosign.pub" cosign.pub
+          cosign verify-blob --key cosign.pub --bundle SHA256SUMS.cosign.bundle SHA256SUMS
 
       # The release comes first: its tag reserves the version, so that a failed step later cannot
       # leave this version to another commit. A second run for the same commit uses the same release.
@@ -185,12 +174,6 @@ jobs:
           git commit --quiet -m "chore(release): $TAG"
           git -c "http.extraheader=$AUTH" push --quiet --force "$REPO_URL" release:release
 
-      - name: Keep the pages as an artifact
-        uses: actions/upload-artifact@v3
-        with:
-          name: pages
-          path: build/pages
-
       - name: Keep the plugin files as an artifact
         uses: actions/upload-artifact@v3
         with:
@@ -203,27 +186,20 @@ jobs:
             build/SHA256SUMS.cosign.bundle
             build/cosign.pub
 
-  # Uploads the pages and the plugin files to an S3 bucket, so that users need no access to the git
-  # repository. The job runs only if the variable PAGES_S3_URI is set. It needs a runner with the label
-  # site-runner that can reach the S3 server. curl signs the requests itself (--aws-sigv4), so the job
-  # downloads no S3 tool.
+  # Uploads the plugin files to an S3 bucket, so that users need no access to the git repository. The
+  # job runs only if the variable PLUGIN_S3_URI is set. It needs a runner with the label site-runner that
+  # can reach the S3 server. curl signs the requests itself (--aws-sigv4), so the job downloads no S3 tool.
+  # The install and login pages are part of the website, at https://rphilipsen.nl/grayjay-jellyfin/.
   upload:
     needs: release
-    if: vars.PAGES_S3_URI != ''
+    if: vars.PLUGIN_S3_URI != ''
     runs-on: site-runner
     env:
       # The S3 server may need some region name. Set the S3_REGION variable to change it.
       S3_REGION: ${{ vars.S3_REGION || 'us-east-1' }}
       S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
-      PAGES_S3_URI: ${{ vars.PAGES_S3_URI }}
       PLUGIN_S3_URI: ${{ vars.PLUGIN_S3_URI }}
     steps:
-      - name: Get the pages
-        uses: actions/download-artifact@v3
-        with:
-          name: pages
-          path: pages
-
       - name: Get the plugin files
         uses: actions/download-artifact@v3
         with:
@@ -236,16 +212,14 @@ jobs:
           command -v curl >/dev/null 2>&1 || { echo "The job image has no curl. Use an image that has it."; exit 1; }
           [ -n "$S3_ENDPOINT" ] || { echo "Set the variable S3_ENDPOINT, for example https://s3.example.org"; exit 1; }
           # A URI names a bucket and a folder, or the bucket root with a slash: my-bucket/ or my-bucket/jellyfin/
-          for uri in "$PAGES_S3_URI" ${PLUGIN_S3_URI:+"$PLUGIN_S3_URI"}; do
-            case "$uri" in
-              ?*/*) ;;
-              *) echo "An S3 URI must name a bucket and end in a slash, for example my-bucket/ or my-bucket/jellyfin/"; exit 1 ;;
-            esac
-          done
+          case "$PLUGIN_S3_URI" in
+            ?*/*) ;;
+            *) echo "An S3 URI must name a bucket and end in a slash, for example my-bucket/ or my-bucket/jellyfin/"; exit 1 ;;
+          esac
 
       # No delete: a wrong value must not remove other files of the bucket. No cache, so that a new
-      # page or configuration never meets an old script. Only this step gets the S3 secrets.
-      - name: Upload the pages and the plugin files
+      # configuration never meets an old script. Only this step gets the S3 secrets.
+      - name: Upload the plugin files
         env:
           # The credentials come from the repository secrets. Never print them.
           S3_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
@@ -255,7 +229,6 @@ jobs:
           # so that they never appear in the list of processes.
           s3_put() {
             case "$1" in
-              *.html) type="text/html; charset=utf-8" ;;
               *.js) type="application/javascript" ;;
               *.json | *.bundle) type="application/json" ;;
               *.png) type="image/png" ;;
@@ -268,24 +241,10 @@ jobs:
             echo "Uploaded $2"
           }
 
-          # The signature files go last, so that the checksums never name a page that is not there yet.
-          DEST="${PAGES_S3_URI%/}"
-          (
-            cd pages
-            find . -type f ! -name 'SHA256SUMS*' ! -name cosign.pub | sed 's#^\./##' | sort | while read -r f; do
-              s3_put "$f" "$DEST/$f"
-            done
-            for f in SHA256SUMS cosign.pub SHA256SUMS.cosign.bundle; do
-              s3_put "$f" "$DEST/$f"
-            done
-          )
-
           # The script goes first and the configuration last, so that the configuration never names a missing script.
-          if [ -n "$PLUGIN_S3_URI" ]; then
-            DEST="${PLUGIN_S3_URI%/}"
-            cd plugin
-            SCRIPT=$(ls JellyfinScript-*.js)
-            for f in "$SCRIPT" JellyfinIcon.png cosign.pub SHA256SUMS SHA256SUMS.cosign.bundle JellyfinConfig.json; do
-              s3_put "$f" "$DEST/$f"
-            done
-          fi
+          DEST="${PLUGIN_S3_URI%/}"
+          cd plugin
+          SCRIPT=$(ls JellyfinScript-*.js)
+          for f in "$SCRIPT" JellyfinIcon.png cosign.pub SHA256SUMS SHA256SUMS.cosign.bundle JellyfinConfig.json; do
+            s3_put "$f" "$DEST/$f"
+          done

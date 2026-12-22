@@ -18,9 +18,9 @@ The plugin supports only servers with `https`. The login window of Grayjay block
 
 ## Install the plugin
 
-Before you start, you need the address of the install page. The owner of the plugin gives you this address. You also need the address of your Jellyfin server.
+The install page and the login page are on the website, at [rphilipsen.nl/grayjay-jellyfin](https://rphilipsen.nl/grayjay-jellyfin/). This repository holds only the plugin. Before you start, you need the address of your Jellyfin server.
 
-1. Open the install page in a web browser.
+1. Open the install page, `https://rphilipsen.nl/grayjay-jellyfin/`, in a web browser.
 2. Enter the address of your Jellyfin server. For example, enter `https://jf.example.org`. If you paste the address of the Jellyfin web client, the page removes the `/web` part.
 3. Choose Continue. If the page cannot check the server, it tells you. You can still continue.
 4. Install the plugin. The way to do this depends on your device.
@@ -41,7 +41,7 @@ To change the server, remove the source in Grayjay. Then install it again from t
 
 ## Sign in
 
-Grayjay opens the login page of the plugin in a login window. You sign in on that page. The page sends your password and your token only to your Jellyfin server.
+Grayjay opens the login page of the plugin, `https://rphilipsen.nl/grayjay-jellyfin/login/`, in a login window. You sign in on that page. The page sends your password and your token only to your Jellyfin server.
 
 1. Enter the address of your server. If the configuration proxy filled in the server address (see [Limit the hosts](#limit-the-hosts)), the page shows that address. Otherwise, the page fills in the address that you used last time.
 2. Choose how to sign in.
@@ -58,9 +58,9 @@ To sign in with a password, enter your user name and password on the page, and c
 
 The server administrator must turn on Quick Connect in the Jellyfin dashboard. If Quick Connect is off, the Quick Connect button does not work.
 
-After you sign in, the page shows that the login is complete. Grayjay closes the window.
+After you sign in, the page opens `https://rphilipsen.nl/grayjay-jellyfin/login/done/`. That is the `completionUrl` of the configuration, so Grayjay closes the window.
 
-The pages call the Jellyfin server from the browser, so the server must permit the origin of the pages. The origin is the scheme, the host and the port of `PAGES_URL`, for example `https://www.example.org`. Jellyfin permits every origin by default. If the administrator set `CorsHosts` in `system.xml` to a list of origins, that list must include the origin of the pages. A proxy in front of the server must also pass the CORS headers of Jellyfin and must not answer the requests itself.
+The pages call the Jellyfin server from the browser, so the server must permit the origin of the pages, `https://rphilipsen.nl`. Jellyfin permits every origin by default. If the administrator set `CorsHosts` in `system.xml` to a list of origins, that list must include the origin of the pages. A proxy in front of the server must also pass the CORS headers of Jellyfin and must not answer the requests itself.
 
 If you choose Logout in Grayjay, Grayjay removes the login. You must sign in again on the login page.
 
@@ -72,7 +72,7 @@ To limit the plugin to hosts that you know, set the build variable `ALLOW_URLS` 
 
 To limit each user to their own server, set `ALLOW_URLS` to `__SERVER_HOST__`. Then serve `JellyfinConfig.json` through a proxy that replaces `__SERVER_HOST__` with the host of the `server` argument of the request. The host has no scheme and no port. If the argument is missing or is not a valid https address, the proxy must leave the placeholder in the file. A host name with underscores is not valid, so the plugin then reaches no server.
 
-The same proxy can also fill in the server address on the login page. The login address in the configuration is `{PAGES_URL}/login?server=__SERVER_URL__`. If the proxy replaces `__SERVER_URL__` with the `server` argument, Grayjay opens the login page with the address of the server of the user. The proxy must replace the value only if it is an https address that has only letters, digits and the characters `.-_~:/` (or `%3A` and `%2F`). Such a value cannot end the JSON string. Without a replacement, the login page ignores the placeholder and fills in the address that the user entered last time.
+The same proxy can also fill in the server address on the login page. The login address in the configuration is `https://rphilipsen.nl/grayjay-jellyfin/login/?server=__SERVER_URL__`. If the proxy replaces `__SERVER_URL__` with the `server` argument, Grayjay opens the login page with the address of the server of the user. The proxy must replace the value only if it is an https address that has only letters, digits and the characters `.-_~:/` (or `%3A` and `%2F`). Such a value cannot end the JSON string. Without a replacement, the login page ignores the placeholder and fills in the address that the user entered last time.
 
 For nginx, use two `map` blocks and `sub_filter`. `sub_filter_once off` is necessary, because the configuration has the login address twice:
 
@@ -105,34 +105,23 @@ Before you build, install [mise](https://mise.jdx.dev). mise is a program that i
 
 1. Run `mise install` in the main folder. This command installs Node.js, aube, oxlint and oxfmt in the versions that `mise.toml` names. aube is the package manager of this project.
 2. Install the dependencies with `aube ci`.
-3. Make a file named `.env` in the main folder.
-4. Add these two lines to the file. Replace the values with your own.
+3. Run `aube run build`.
 
-```
-PLUGIN_URL=https://www.example.org/jellyfin/plugin
-PAGES_URL=https://www.example.org/jellyfin
-```
+The build needs no addresses. The configuration in `src/JellyfinConfig.json` points to the pages on the website. The build reads the optional variables `ALLOW_URLS` (see [Limit the hosts](#limit-the-hosts)) and `RELEASE_VERSION` from the environment or from a file named `.env` in the main folder. Git does not store the `.env` file.
 
-5. Run `aube run build`.
+The build writes the plugin files to the `build` folder: `JellyfinConfig.json`, `JellyfinScript-<version>.js` and `JellyfinIcon.png`. Each version of the script has its own name, so a new configuration never points to an old script. The file `SCRIPT_NAME` holds the name.
 
-`PLUGIN_URL` is the address where you publish the plugin files, for example a folder in the same bucket as the pages, or the `release` branch of the repository (`https://git.example.org/{owner}/{repo}/raw/branch/release`). Grayjay downloads the files without a login, so the address must be public. `PAGES_URL` is the address where you publish the pages. Both addresses must start with `https://`. The build does not need the address of a Jellyfin server. Git does not store the `.env` file.
+If the build fails, read the message in the terminal. It names the wrong value.
 
-The build writes these files to the `build` folder:
+The configuration uses these pages of the website. The website keeps them in its own repository:
 
-- `JellyfinConfig.json`, `JellyfinScript-<version>.js` and `JellyfinIcon.png` are the plugin files. Each version of the script has its own name, so a new configuration never points to an old script. The file `SCRIPT_NAME` holds the name.
-- The `pages` folder holds the install page, the login page and the completion page.
+- `https://rphilipsen.nl/grayjay-jellyfin/` for the install page.
+- `https://rphilipsen.nl/grayjay-jellyfin/login/` for the login page (`loginUrl`).
+- `https://rphilipsen.nl/grayjay-jellyfin/login/done/` for the completion page (`completionUrl`).
 
-If the build fails, read the message in the terminal. It names the missing or wrong value.
+The install page links to the plugin files on the `release` branch of this repository.
 
-The website must serve these addresses:
-
-- `{PAGES_URL}/` for the install page.
-- `{PAGES_URL}/login` for the login page.
-- `{PAGES_URL}/login/done` for the completion page.
-
-A redirect to the same address with a trailing slash is permitted.
-
-To try the plugin on your own network, run `aube run dev`. This command builds the plugin and serves the `build` folder on port 8080. To use another port, set the variable `PORT`. The command sets `PLUGIN_URL` and `PAGES_URL` for you with the address of your computer on the network. It serves the pages at `/grayjay-jellyfin/` on the same port, so you need no website. In this mode, the build accepts `http` addresses.
+To try the plugin on your own network, run `aube run dev`. This command builds the plugin and serves the plugin files on port 8080. To use another port, set the variable `PORT`. Install the plugin in Grayjay from the address that the command prints, for example `http://192.168.1.10:8080/JellyfinConfig.json`. The login window still opens the login page on the website.
 
 ## Make a signing key
 
@@ -156,38 +145,30 @@ The last command adds the signature and the public key to the file `build/Jellyf
 The repository has a workflow in `.forgejo/workflows/release.yml`. When someone pushes to the `main` branch, it starts.
 
 1. [semVersie](https://github.com/RonaldPhilipsen/semVersie) reads the titles of the pull requests that were merged since the last version tag. The titles must use [Conventional Commits](https://www.conventionalcommits.org). A `feat` title gives a new minor version. A `fix` title gives a new patch version. Other types, such as `chore` or `docs`, give no release.
-2. If there is a new version, the workflow runs the linter and the tests. Then it builds the plugin and the pages, and signs them.
+2. If there is a new version, the workflow runs the linter and the tests. Then it builds the plugin and signs it.
 3. Grayjay needs a whole number as the version. The build gets the release version in `RELEASE_VERSION` and calculates major × 1000000 + minor × 1000 + patch. For example, version 0.2.0 gives 2000. A build without `RELEASE_VERSION` keeps the version of `src/JellyfinConfig.json`.
 4. The workflow puts the plugin files on the `release` branch and makes a release with the version tag, the release notes and the plugin files.
-5. If the variable `PAGES_S3_URI` is set, a second job uploads the pages and the plugin files to a bucket on a server that works with the S3 protocol. Users then need no access to the git repository.
+5. If the variable `PLUGIN_S3_URI` is set, a second job uploads the plugin files to a bucket on a server that works with the S3 protocol. Users then need no access to the git repository.
+
+The workflow does not publish the pages. They are part of the website.
 
 The workflow needs these settings in the repository:
 
-- The variables `PLUGIN_URL` and `PAGES_URL`.
 - The secret `SIGNING_PRIVATE_KEY`.
 - The secrets `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD`. See "Check the signatures".
 
 For the upload, set these values too:
 
-- `PAGES_S3_URI`: the bucket and the folder for the pages, with a slash at the end, for example `my-bucket/jellyfin/`. To use the whole bucket, give only the bucket, for example `my-bucket/`. `PAGES_URL` must be the public address of that folder. If a proxy serves the bucket under a path, that path can differ from the folder.
-- `PLUGIN_S3_URI`: optional. The bucket and the folder of `PLUGIN_URL`, for example `my-bucket/jellyfin/plugin/`. If you set it, `PLUGIN_URL` must be the public address of that folder, for example `https://www.example.org/jellyfin/plugin`.
+- `PLUGIN_S3_URI`: the bucket and the folder for the plugin files, with a slash at the end, for example `my-bucket/jellyfin/plugin/`. To use the whole bucket, give only the bucket, for example `my-bucket/`.
 - `S3_ENDPOINT`: the address of the S3 server, for example `https://s3.example.org`. You must set it. For Amazon S3, use the endpoint of your region, for example `https://s3.eu-west-1.amazonaws.com`. The upload uses path-style addresses.
 - `S3_REGION`: optional. The default is `us-east-1`.
 - The secrets `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`.
 
 The upload job runs on a runner with the label `site-runner`. That runner must be able to reach the S3 server. The job sends the files with `Cache-Control: no-cache` and uploads the plugin configuration last. It does not delete files in the bucket.
 
-If you do not set `PAGES_S3_URI`, download the `pages` artifact after each release and copy its files to the website at `PAGES_URL`. For a host that works with the S3 protocol, use a command like this one:
-
-```
-aws s3 sync pages s3://<bucket>/jellyfin/
-```
-
-Replace `<bucket>` with the name of your bucket.
-
 ## Check the signatures
 
-The workflow signs the plugin files and the pages with [cosign](https://docs.sigstore.dev/cosign/). Each folder gets a file `SHA256SUMS` with the checksums of its files, the signature bundle `SHA256SUMS.cosign.bundle`, and the public key `cosign.pub`. The release branch and the release have the same files for the plugin. Cosign also records each signature in the public Rekor log.
+The workflow signs the plugin files with [cosign](https://docs.sigstore.dev/cosign/). The plugin files get a file `SHA256SUMS` with their checksums, the signature bundle `SHA256SUMS.cosign.bundle`, and the public key `cosign.pub`. The release branch and the release have the same files for the plugin. Cosign also records each signature in the public Rekor log.
 
 To check the plugin files, download them with the three signature files into one folder. Then run these two commands in that folder:
 
@@ -212,7 +193,7 @@ If a test fails, read the message. It names the test and the line.
 
 The automatic tests do not run the plugin in Grayjay. Before each release, do this test on the phone and on Grayjay Desktop.
 
-1. Open the install page. Enter the server address. Install the plugin. On the phone, use the install button. On Desktop, use "Install from URL" and turn on the source.
+1. Open the install page, `https://rphilipsen.nl/grayjay-jellyfin/`. Enter the server address. Install the plugin. On the phone, use the install button. On Desktop, use "Install from URL" and turn on the source.
 2. Sign in with Quick Connect. Make sure that the server dashboard shows the device "Grayjay". Make sure that the home feed shows your media.
 3. Choose Logout in Grayjay. Then sign in with your user name and password. Make sure that the login page filled in the server address. Make sure that the home feed shows your media again.
 4. Play a film for 30 seconds. Make sure that the picture and the sound play.

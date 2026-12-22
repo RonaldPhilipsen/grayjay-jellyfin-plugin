@@ -97,10 +97,8 @@ jobs:
       - name: Test
         run: aube run test
 
-      # Example addresses: the build only proves that it works.
+      # The build only proves that it works.
       - name: Build
         env:
-          PLUGIN_URL: https://www.example.org/jellyfin/plugin
-          PAGES_URL: https://www.example.org/jellyfin
           ALLOW_URLS: __SERVER_HOST__
         run: aube run build
