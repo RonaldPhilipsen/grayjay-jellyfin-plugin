@@ -108,6 +108,22 @@ test("buildPages fills the placeholders and inlines the scripts", async () => {
     }
 })
 
+test("each page has the Content Security Policy", async () => {
+    const policy =
+        "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https:; form-action 'none'; base-uri 'none'"
+    const dir = mkdtempSync(join(tmpdir(), "jellyfin-pages-"))
+    try {
+        await buildPages(dir, env, 2)
+        for (const name of ["index.html", "login/index.html", "login/done/index.html"]) {
+            // The formatter may put the attributes on separate lines.
+            const html = readFileSync(join(dir, name), "utf-8")
+            assert.equal(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/.exec(html)?.[1], policy, name)
+        }
+    } finally {
+        rmSync(dir, { recursive: true, force: true })
+    }
+})
+
 test("inlineScript puts the script in the page and refuses a closing script tag", () => {
     assert.equal(inlineScript("<script><!--SCRIPT--></script>", "a = '$&'"), "<script>a = '$&'</script>")
     assert.throws(() => inlineScript("<script><!--SCRIPT--></script>", 'x = "</script>"'), /closing script tag/)

@@ -46,8 +46,15 @@ Grayjay opens the login page of the plugin in a login window. You sign in on tha
 1. Enter the address of your server. The page fills in the address that you used last time.
 2. Choose how to sign in.
 
-- Quick Connect. Choose Use Quick Connect. The page shows a code. Open Jellyfin on another device that is signed in. Go to the Quick Connect settings and enter the code. The page waits for five minutes. If you do not approve the code in that time, the page tells you.
-- User name and password. Enter them on the page and choose Sign in with password.
+To sign in with Quick Connect:
+
+1. Choose Use Quick Connect. The page shows a code.
+2. Open Jellyfin on another device where you are signed in.
+3. Go to the Quick Connect settings and enter the code.
+
+The page waits for five minutes. If you do not approve the code in that time, the page tells you.
+
+To sign in with a password, enter your user name and password on the page, and choose Sign in with password.
 
 The server administrator must turn on Quick Connect in the Jellyfin dashboard. If Quick Connect is off, the Quick Connect button does not work.
 
@@ -178,7 +185,7 @@ cosign verify-blob --key cosign.pub --bundle SHA256SUMS.cosign.bundle SHA256SUMS
 sha256sum -c SHA256SUMS
 ```
 
-The first command must print `Verified OK`. The second command must print `OK` for each file. Get `cosign.pub` from a source that you trust, not only from the same folder. The repository has a copy in its main folder, and the workflow stops if the secret key does not match that copy.
+The first command must print `Verified OK`. The second command must print `OK` for each file. The first time, `cosign verify-blob` needs network access, because it downloads the Sigstore trust root. The Rekor log entry makes the signing time and the hash of `SHA256SUMS` public. Get `cosign.pub` from a source that you trust, not only from the same folder. The repository has a copy in its main folder, and the workflow stops if the secret key does not match that copy.
 
 To make a key pair for the workflow, run `cosign generate-key-pair`. Put the content of `cosign.key` in the secret `COSIGN_PRIVATE_KEY` and its password in `COSIGN_PASSWORD`. Put `cosign.pub` in the main folder of the repository. Never put the private key in the repository.
 
