@@ -1,0 +1,32 @@
+{
+  "Name": "Movie 1",
+  "ServerId": "SERVERID",
+  "Id": "42bc3577192d050dd9f5985ca6e499ac",
+  "DateCreated": "2026-06-02T19:04:13.3069225Z",
+  "HasSubtitles": true,
+  "Container": "mkv",
+  "PremiereDate": "1957-04-09T23:00:00.0000000Z",
+  "CriticRating": 100,
+  "OfficialRating": "NR",
+  "ChannelId": null,
+  "Overview": "Overview text.",
+  "CommunityRating": 8.582,
+  "RunTimeTicks": 57601670000,
+  "ProductionYear": 1957,
+  "IsFolder": false,
+  "ParentId": "aa5380d0c01924c4efd3a6146a617a3a",
+  "Type": "Movie",
+  "PrimaryImageAspectRatio": 0.6666666666666666,
+  "VideoType": "VideoFile",
+  "ImageTags": {
+    "Logo": "6285c3bf66264145d075e44358dda157",
+    "Primary": "05877267c066bbcbf3db341d43e50c7a",
+    "Thumb": "a6beb5c4128fedfee01759abf69cb0b5"
+  },
+  "BackdropImageTags": [
+    "4efa6ac9cf7d968af7d9fe00dd014879"
+  ],
+  "LocationType": "FileSystem",
+  "MediaType": "Video",
+  "OriginalLanguage": "en"
+}

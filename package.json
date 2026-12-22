@@ -1,0 +1,24 @@
+{
+    "name": "grayjay-jellyfin-plugin",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Shows your Jellyfin library in Grayjay.",
+    "author": "Ronald Philipsen",
+    "type": "module",
+    "scripts": {
+        "build": "node src/utilities/build.ts",
+        "dev": "node src/utilities/dev.ts",
+        "typecheck": "tsc -p tsconfig.json",
+        "test": "vitest run",
+        "lint": "oxlint",
+        "format": "oxfmt",
+        "format:check": "oxfmt --check"
+    },
+    "devDependencies": {
+        "@types/grayjay-source": "git+https://gitlab.com/kaidelorenzo/grayjay-plugin-types.git#e60d32f2019509c98b78224faa4e4b9092ba0ab9",
+        "@types/node": "^22.13.9",
+        "rolldown": "^1.5.1",
+        "typescript": "^5.8.2",
+        "vitest": "^5.1.1"
+    }
+}

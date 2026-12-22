@@ -1,0 +1,41 @@
+{
+  "Name": "Track 1",
+  "ServerId": "SERVERID",
+  "Id": "21e371e910087d1a5ca0894836319278",
+  "DateCreated": "2026-05-25T19:16:40.7902334Z",
+  "HasLyrics": false,
+  "Container": "flac",
+  "PremiereDate": "2016-01-01T00:00:00.0000000Z",
+  "ChannelId": null,
+  "RunTimeTicks": 2532133330,
+  "ProductionYear": 2016,
+  "IndexNumber": 1,
+  "IsFolder": false,
+  "ParentId": "c861e8bc808aba14ff57686df538b1e1",
+  "Type": "Audio",
+  "Artists": [
+    "Artist 2"
+  ],
+  "ArtistItems": [
+    {
+      "Name": "Artist 2",
+      "Id": "68df197e73bdaf5b59ae6d02704b6e71"
+    }
+  ],
+  "Album": "Album 2",
+  "AlbumId": "c861e8bc808aba14ff57686df538b1e1",
+  "AlbumPrimaryImageTag": "4badb058186f2ce5c5475d894d08857e",
+  "AlbumArtist": "Artist 2",
+  "AlbumArtists": [
+    {
+      "Name": "Artist 2",
+      "Id": "68df197e73bdaf5b59ae6d02704b6e71"
+    }
+  ],
+  "ImageTags": {},
+  "BackdropImageTags": [],
+  "LocationType": "FileSystem",
+  "MediaType": "Audio",
+  "NormalizationGain": -10.5,
+  "AlbumNormalizationGain": -10.4
+}

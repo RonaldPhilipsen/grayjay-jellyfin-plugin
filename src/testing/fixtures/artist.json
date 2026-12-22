@@ -1,0 +1,24 @@
+{
+  "Name": "Artist 3",
+  "ServerId": "SERVERID",
+  "Id": "c1f7e9bc8f374249647bfc4b9f6c3bca",
+  "DateCreated": "2026-09-11T10:33:16.14735Z",
+  "PremiereDate": "2012-11-30T23:00:00.0000000Z",
+  "ChannelId": null,
+  "Overview": "Overview text.",
+  "RunTimeTicks": 0,
+  "ProductionYear": 2012,
+  "ParentId": null,
+  "Type": "MusicArtist",
+  "PrimaryImageAspectRatio": 1,
+  "ImageTags": {
+    "Primary": "18a297d477bbafbf9b9f8bac6195a5ff",
+    "Logo": "e20b888d4372d727dd5a293619dd986e"
+  },
+  "BackdropImageTags": [
+    "5adfca540be94ee2eced155d49071c11"
+  ],
+  "LocationType": "FileSystem",
+  "MediaType": "Unknown",
+  "EndDate": "2015-12-31T23:00:00.0000000Z"
+}

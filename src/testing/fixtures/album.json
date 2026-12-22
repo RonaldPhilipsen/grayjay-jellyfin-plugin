@@ -1,0 +1,37 @@
+{
+  "Name": "Album 1",
+  "ServerId": "SERVERID",
+  "Id": "6116cb3f9e384216e68510c145fdc367",
+  "DateCreated": "2026-09-10T21:45:52.6694457Z",
+  "PremiereDate": "2014-01-01T00:00:00.0000000Z",
+  "ChannelId": null,
+  "RunTimeTicks": 887200000,
+  "ProductionYear": 2014,
+  "IsFolder": true,
+  "ParentId": "9104e1a5a59c64022969f4a8313d839a",
+  "Type": "MusicAlbum",
+  "ChildCount": 1,
+  "PrimaryImageAspectRatio": 1,
+  "Artists": [
+    "Artist 1"
+  ],
+  "ArtistItems": [
+    {
+      "Name": "Artist 1",
+      "Id": "9104e1a5a59c64022969f4a8313d839a"
+    }
+  ],
+  "AlbumArtist": "Artist 1",
+  "AlbumArtists": [
+    {
+      "Name": "Artist 1",
+      "Id": "9104e1a5a59c64022969f4a8313d839a"
+    }
+  ],
+  "ImageTags": {
+    "Primary": "2ba2a3e0a9f707920e02d221c5431de0"
+  },
+  "BackdropImageTags": [],
+  "LocationType": "FileSystem",
+  "MediaType": "Unknown"
+}

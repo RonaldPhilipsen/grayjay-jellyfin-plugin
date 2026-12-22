@@ -79,14 +79,35 @@ The last command adds the signature and the public key to the file `build/Jellyf
 
 ## Publish a release
 
-The repository has a workflow in `.forgejo/workflows/release.yml`. When someone pushes to the `main` branch, it starts. It runs the linter and the tests. Then it builds and signs the plugin.
+The repository has a workflow in `.forgejo/workflows/release.yml`. When someone pushes to the `main` branch, it starts.
+
+1. [semVersie](https://github.com/RonaldPhilipsen/semVersie) reads the titles of the pull requests that were merged since the last version tag. The titles must use [Conventional Commits](https://www.conventionalcommits.org). A `feat` title gives a new minor version. A `fix` title gives a new patch version. Other types, such as `chore` or `docs`, give no release.
+2. If there is a new version, the workflow runs the linter and the tests. Then it builds the plugin and signs it.
+3. Grayjay needs a whole number as the version. The workflow calculates it as major × 1000000 + minor × 1000 + patch. For example, version 0.1.0 gives 1000.
+4. The workflow puts the plugin files on the `release` branch and makes a release with the version tag, the release notes and the files.
+5. If the variable `PLUGIN_S3_URI` is set, a second job uploads the plugin files to a bucket on a server that works with the S3 protocol. Users then need no access to the git repository.
 
 The workflow needs these settings in the repository:
 
 - The variables `JELLYFIN_URL` and `PLUGIN_URL`.
 - The secret `SIGNING_PRIVATE_KEY`.
+- The secrets `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD`. See "Check the signatures".
+- For the upload: the variables `PLUGIN_S3_URI` (bucket and folder, for example `my-bucket/jellyfin/plugin/`), `S3_ENDPOINT` and, if needed, `S3_REGION`. The secrets `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. The job runs on a runner with the label `site-runner`. That runner must be able to reach the S3 server. `PLUGIN_URL` must be the public address of the bucket folder.
 
-The workflow then puts the three files on the `release` branch. If the `version` in `src/JellyfinConfig.json` is the same as on the `release` branch, the workflow skips this step. To make a new release, you must change the version.
+## Check the signatures
+
+The workflow signs the plugin files with [cosign](https://docs.sigstore.dev/cosign/). Next to the plugin files are the file `SHA256SUMS` with their checksums, the signature bundle `SHA256SUMS.cosign.bundle`, and the public key `cosign.pub`. Cosign also records each signature in the public Rekor log.
+
+To check the plugin files, download them with the three signature files into one folder. Then run these two commands in that folder:
+
+```
+cosign verify-blob --key cosign.pub --bundle SHA256SUMS.cosign.bundle SHA256SUMS
+sha256sum -c SHA256SUMS
+```
+
+The first command must print `Verified OK`. The second command must print `OK` for each file. Get `cosign.pub` from a source that you trust, for example the copy in the main folder of the repository. The workflow stops if the secret key does not match that copy.
+
+To make a key pair for the workflow, run `cosign generate-key-pair`. Put the content of `cosign.key` in the secret `COSIGN_PRIVATE_KEY` and its password in `COSIGN_PASSWORD`. Put `cosign.pub` in the main folder of the repository. Never put the private key in the repository.
 
 ## Run the tests
 

@@ -1,0 +1,14 @@
+{
+    "tabWidth": 4,
+    "semi": false,
+    "printWidth": 160,
+    "ignorePatterns": ["build/**", ".private/**", ".superpowers/**", "aube-lock.yaml", "src/testing/fixtures/**"],
+    "overrides": [
+        {
+            "files": ["*.yml", "*.yaml", "src/JellyfinConfig.json"],
+            "options": {
+                "tabWidth": 2
+            }
+        }
+    ]
+}

@@ -1,0 +1,33 @@
+{
+  "Name": "Show 1",
+  "ServerId": "SERVERID",
+  "Id": "edb6c30884b2e77c091296661b926cbd",
+  "DateCreated": "2026-09-10T21:45:48.9125578Z",
+  "PremiereDate": "2023-08-22T00:00:00.0000000Z",
+  "OfficialRating": "TV-14",
+  "ChannelId": null,
+  "Overview": "Overview text.",
+  "CommunityRating": 7.4,
+  "RunTimeTicks": 0,
+  "ProductionYear": 2023,
+  "IsFolder": true,
+  "ParentId": "703b07ac81c7cc7326fd3032997f6513",
+  "Type": "Series",
+  "ChildCount": 2,
+  "Status": "Continuing",
+  "AirDays": [],
+  "PrimaryImageAspectRatio": 0.68,
+  "ImageTags": {
+    "Banner": "ecaf7a0b87ac75438850e36d3870612f",
+    "Logo": "fc99f41d14b8185291ddad51e09d0351",
+    "Primary": "889307e8df13a2e5e7a8bfab22a69774",
+    "Thumb": "476ead4e525fc262bf5237bcefd9dc32"
+  },
+  "BackdropImageTags": [
+    "3aeeb38dc802fca16ebe9f0c9cb4378d"
+  ],
+  "LocationType": "FileSystem",
+  "MediaType": "Unknown",
+  "EndDate": "2023-10-02T22:00:00.0000000Z",
+  "OriginalLanguage": "en"
+}

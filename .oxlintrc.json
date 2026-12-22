@@ -1,0 +1,34 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["typescript", "unicorn", "oxc"],
+    "categories": {
+        "correctness": "error",
+        "suspicious": "error"
+    },
+    "ignorePatterns": ["build/**", ".private/**", ".superpowers/**"],
+    "rules": {
+        "no-shadow": "off",
+        "unicorn/consistent-function-scoping": "off",
+        "unicorn/no-invalid-fetch-options": "off",
+        "typescript/no-explicit-any": "error"
+    },
+    "overrides": [
+        {
+            "files": ["src/**/*.ts"],
+            "rules": {
+                "typescript/explicit-function-return-type": [
+                    "error",
+                    {
+                        "allowExpressions": true
+                    }
+                ]
+            }
+        },
+        {
+            "files": ["src/**/*.test.ts", "src/testing/**"],
+            "rules": {
+                "typescript/explicit-function-return-type": "off"
+            }
+        }
+    ]
+}

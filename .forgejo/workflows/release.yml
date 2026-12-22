@@ -1,0 +1,240 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+# One release run at a time, in push order. A newer push waits and does not cancel a run that is publishing.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # semVersie reads the conventional titles of the pull requests that were merged since the last
+  # version tag. A feat gives a minor version, a fix a patch version. Other types give no release.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.semversie.outputs.release }}
+      tag: ${{ steps.semversie.outputs.tag }}
+      version: ${{ steps.semversie.outputs.version }}
+      notes: ${{ steps.semversie.outputs.release-notes }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Calculate the version
+        id: semversie
+        uses: RonaldPhilipsen/semVersie@d9fb879058f41166c1b18f7974eaed5620dd596b # v2.3.6
+
+  release:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+      # renovate: datasource=github-releases depName=sigstore/cosign
+      COSIGN_VERSION: "3.0.5"
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+        with:
+          # The later git commands pass the token themselves.
+          persist-credentials: false
+
+      # mise installs Node.js, aube, oxlint, and oxfmt in the versions that mise.toml names.
+      - name: Set up the tools
+        uses: https://github.com/jdx/mise-action@v5
+
+      # The jobs run without root, so the step cannot install tools. The job image must have them.
+      - name: Make sure that jq and openssl exist
+        run: |
+          for tool in jq openssl; do
+            command -v "$tool" >/dev/null 2>&1 || { echo "The job image has no $tool. Use an image that has it."; exit 1; }
+          done
+
+      - name: Use https for the type package
+        run: git config --global url."https://gitlab.com/".insteadOf "ssh://git@gitlab.com/"
+
+      - name: Install dependencies
+        run: aube ci
+
+      - name: Lint
+        run: aube run lint
+
+      - name: Make sure that the format is correct
+        run: aube run format:check
+
+      - name: Make sure that the types are correct
+        run: aube run typecheck
+
+      - name: Test
+        run: aube run test
+
+      - name: Build
+        env:
+          JELLYFIN_URL: ${{ vars.JELLYFIN_URL }}
+          PLUGIN_URL: ${{ vars.PLUGIN_URL }}
+        run: aube run build
+
+      # Grayjay needs a whole number that goes up with each release: major * 1000000 + minor * 1000 + patch.
+      # For example, 0.1.0 gives 1000. The signature covers only the script, so this step comes before the signing.
+      - name: Set the plugin version
+        run: |
+          case "$VERSION" in
+            *[!0-9.]* | *..* | .* | *.) echo "'$VERSION' is not a plain version such as 1.2.3."; exit 1 ;;
+          esac
+          MAJOR=${VERSION%%.*}
+          REST=${VERSION#*.}
+          MINOR=${REST%%.*}
+          PATCH=${REST#*.}
+          if [ "$REST" = "$VERSION" ] || [ "$PATCH" = "$REST" ] || [ -z "$MAJOR" ] || [ -z "$MINOR" ] || [ -z "$PATCH" ] || [ "${PATCH#*.}" != "$PATCH" ] \
+            || [ "$MINOR" -ge 1000 ] || [ "$PATCH" -ge 1000 ]; then
+            echo "'$VERSION' does not fit in a Grayjay version."
+            exit 1
+          fi
+          NUMBER=$((MAJOR * 1000000 + MINOR * 1000 + PATCH))
+          jq --argjson v "$NUMBER" '.version = $v' build/JellyfinConfig.json > build/config.tmp
+          mv build/config.tmp build/JellyfinConfig.json
+          echo "Version $VERSION is plugin version $NUMBER."
+
+      - name: Sign
+        env:
+          SIGNING_PRIVATE_KEY: ${{ secrets.SIGNING_PRIVATE_KEY }}
+        run: sh sign.sh build/JellyfinScript.js build/JellyfinConfig.json
+
+      # The job does not run as root, so cosign goes into the home folder. The checksum list of the
+      # cosign release must name the downloaded file, or the step stops.
+      - name: Install cosign
+        run: |
+          case "$(uname -m)" in
+            x86_64) BIN=cosign-linux-amd64 ;;
+            aarch64) BIN=cosign-linux-arm64 ;;
+            *) echo "No cosign build for $(uname -m)"; exit 1 ;;
+          esac
+          BASE="https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o "$BIN" "$BASE/$BIN"
+          curl -fsSL -o cosign_checksums.txt "$BASE/cosign_checksums.txt"
+          grep "[[:space:]]$BIN\$" cosign_checksums.txt | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          install -m 0755 "$BIN" "$HOME/.local/bin/cosign"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/cosign" version
+
+      # Users check the files with:
+      # cosign verify-blob --key cosign.pub --bundle SHA256SUMS.cosign.bundle SHA256SUMS && sha256sum -c SHA256SUMS
+      - name: Sign the plugin files with cosign
+        env:
+          COSIGN_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          cosign public-key --key env://COSIGN_KEY > "$RUNNER_TEMP/cosign.pub"
+          if [ -f cosign.pub ] && ! cmp -s cosign.pub "$RUNNER_TEMP/cosign.pub"; then
+            echo "The secret COSIGN_PRIVATE_KEY does not match cosign.pub in the repository."
+            exit 1
+          fi
+          cd build
+          sha256sum JellyfinConfig.json JellyfinScript.js JellyfinIcon.png > SHA256SUMS
+          cosign sign-blob --yes --key env://COSIGN_KEY --bundle SHA256SUMS.cosign.bundle SHA256SUMS
+          cp "$RUNNER_TEMP/cosign.pub" cosign.pub
+          cosign verify-blob --key cosign.pub --bundle SHA256SUMS.cosign.bundle SHA256SUMS
+
+      - name: Publish to the release branch
+        env:
+          TOKEN: ${{ github.token }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          AUTH="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w 0)"
+          mkdir "$RUNNER_TEMP/release"
+          cp build/JellyfinConfig.json build/JellyfinScript.js build/JellyfinIcon.png \
+            build/SHA256SUMS build/SHA256SUMS.cosign.bundle build/cosign.pub "$RUNNER_TEMP/release/"
+          cd "$RUNNER_TEMP/release"
+          git init --quiet --initial-branch=release
+          git config user.name "release-bot"
+          git config user.email "release-bot@users.noreply.invalid"
+          git add .
+          git commit --quiet -m "chore(release): $TAG"
+          git -c "http.extraheader=$AUTH" push --quiet --force "$REPO_URL" release:release
+
+      # The release creates the version tag on this commit, so semVersie counts from here next time.
+      - name: Create the release
+        env:
+          TOKEN: ${{ github.token }}
+          NOTES: ${{ needs.version.outputs.notes }}
+        run: |
+          API="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
+          BODY=$(jq -n --arg tag "$TAG" --arg sha "$GITHUB_SHA" --arg notes "$NOTES" \
+            '{tag_name: $tag, target_commitish: $sha, name: $tag, body: $notes}')
+          ID=$(curl -fsS -X POST -H "Authorization: token $TOKEN" -H "Content-Type: application/json" \
+            -d "$BODY" "$API/releases" | jq -r '.id')
+          for f in JellyfinConfig.json JellyfinScript.js JellyfinIcon.png SHA256SUMS SHA256SUMS.cosign.bundle cosign.pub; do
+            curl -fsS -o /dev/null -X POST -H "Authorization: token $TOKEN" \
+              -F "attachment=@build/$f" "$API/releases/$ID/assets?name=$f"
+          done
+          echo "Released $TAG."
+
+      - name: Keep the plugin files as an artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: plugin
+          path: |
+            build/JellyfinConfig.json
+            build/JellyfinScript.js
+            build/JellyfinIcon.png
+            build/SHA256SUMS
+            build/SHA256SUMS.cosign.bundle
+            build/cosign.pub
+
+  # Uploads the plugin files to an S3 bucket, so that users need no access to the git repository.
+  # The job runs only if the variable PLUGIN_S3_URI is set. It needs a runner with the label
+  # site-runner that can reach the S3 server.
+  upload:
+    needs: release
+    if: vars.PLUGIN_S3_URI != ''
+    runs-on: site-runner
+    env:
+      # The credentials come from the repository secrets. Never print them.
+      AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+      # The S3 server may need some region name. Set the S3_REGION variable to change it.
+      AWS_DEFAULT_REGION: ${{ vars.S3_REGION || 'us-east-1' }}
+      S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+      PLUGIN_S3_URI: ${{ vars.PLUGIN_S3_URI }}
+    steps:
+      - name: Get the plugin files
+        uses: actions/download-artifact@v3
+        with:
+          name: plugin
+          path: plugin
+
+      # The official AWS CLI v2 installer. The job does not run as root, so the CLI goes into the home folder.
+      - name: Install the AWS CLI
+        run: |
+          if ! command -v aws >/dev/null 2>&1; then
+            curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o "$RUNNER_TEMP/awscliv2.zip"
+            unzip -q "$RUNNER_TEMP/awscliv2.zip" -d "$RUNNER_TEMP"
+            "$RUNNER_TEMP/aws/install" --install-dir "$HOME/.local/aws-cli" --bin-dir "$HOME/.local/bin"
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.local/bin:$PATH"
+          fi
+          aws --version
+
+      # No --delete: a wrong value must not remove other files of the bucket. No cache, so that a new
+      # configuration never meets an old script. The configuration goes last for the same reason.
+      - name: Upload the plugin files
+        run: |
+          case "$PLUGIN_S3_URI" in
+            ?*/?*) ;;
+            *) echo "PLUGIN_S3_URI must name a bucket and a folder, for example my-bucket/jellyfin/plugin/"; exit 1 ;;
+          esac
+          if [ -n "$S3_ENDPOINT" ]; then set -- --endpoint-url "$S3_ENDPOINT"; fi
+          DEST="s3://${PLUGIN_S3_URI%/}"
+          for f in JellyfinScript.js JellyfinIcon.png cosign.pub SHA256SUMS SHA256SUMS.cosign.bundle JellyfinConfig.json; do
+            aws s3 cp "plugin/$f" "$DEST/$f" --cache-control no-cache "$@"
+          done

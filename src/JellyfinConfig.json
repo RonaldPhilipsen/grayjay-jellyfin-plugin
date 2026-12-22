@@ -1,0 +1,48 @@
+{
+  "name": "Jellyfin",
+  "description": "Shows your Jellyfin library in Grayjay.",
+  "author": "Ronald Philipsen",
+  "authorUrl": "__PLUGIN_REPO_URL__",
+  "platformUrl": "__JELLYFIN_URL__",
+  "sourceUrl": "__PLUGIN_URL__/JellyfinConfig.json",
+  "repositoryUrl": "__PLUGIN_REPO_URL__",
+  "scriptUrl": "./JellyfinScript.js",
+  "iconUrl": "./JellyfinIcon.png",
+  "version": 1,
+  "id": "7020876f-b3e9-4efa-b655-123398fdcc96",
+  "scriptSignature": "",
+  "scriptPublicKey": "",
+  "packages": ["Http"],
+  "allowEval": false,
+  "allowUrls": ["__JELLYFIN_HOST__"],
+  "constants": {
+    "baseUrl": "__JELLYFIN_URL__"
+  },
+  "authentication": {
+    "loginUrl": "__JELLYFIN_URL__/web/",
+    "completionUrl": "__JELLYFIN_URL__/Sessions/Capabilities/Full",
+    "headersToFind": ["Authorization"]
+  },
+  "authenticationDesktop": {
+    "loginUrl": "__JELLYFIN_URL__/web/",
+    "completionUrl": "__JELLYFIN_URL__/Sessions/Capabilities/Full",
+    "headersToFind": ["Authorization"]
+  },
+  "settings": [
+    {
+      "variable": "maxQuality",
+      "name": "Maximum streaming quality",
+      "description": "The server converts a stream that is above this limit.",
+      "type": "Dropdown",
+      "default": "0",
+      "options": ["Auto", "1080p", "720p", "480p"]
+    },
+    {
+      "variable": "reportPlayback",
+      "name": "Report playback to server",
+      "description": "Keeps your watch progress the same on all Jellyfin clients.",
+      "type": "Boolean",
+      "default": "true"
+    }
+  ]
+}
