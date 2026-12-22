@@ -53,7 +53,7 @@ The server administrator must turn on Quick Connect in the Jellyfin dashboard. I
 
 After you sign in, the page shows that the login is complete. Grayjay closes the window.
 
-If the login page cannot reach your server, the server administrator must permit the origin of the pages in the Jellyfin network settings. The origin of the pages is the scheme and the host of `PAGES_URL`, for example `https://www.example.org`.
+The pages call the Jellyfin server from the browser, so the server must permit the origin of the pages. The origin is the scheme, the host and the port of `PAGES_URL`, for example `https://www.example.org`. Jellyfin permits every origin by default. If the administrator set `CorsHosts` in `system.xml` to a list of origins, that list must include the origin of the pages. A proxy in front of the server must also pass the CORS headers of Jellyfin and must not answer the requests itself.
 
 If you choose Logout in Grayjay, Grayjay removes the login. You must sign in again on the login page.
 

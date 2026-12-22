@@ -32,6 +32,7 @@
                 <h2>Install the plugin</h2>
                 <h3>On your phone</h3>
                 <p>Open this page on your phone and choose the button. Grayjay opens and asks you to install the plugin.</p>
+                <p>If Grayjay only comes to the front, close the video player in Grayjay and choose the button again.</p>
                 <p><a id="install-link" class="button" href="#">Install in Grayjay</a></p>
                 <p>Or open this page on a computer, and scan the QR code with your phone.</p>
                 <div id="qr"></div>
@@ -44,11 +45,28 @@
                 <h2>Sign in</h2>
                 <ol>
                     <li>In Grayjay, open Sources, choose Jellyfin, and choose Login.</li>
-                    <li>Grayjay opens the sign-in page. Enter your server address again.</li>
-                    <li>Sign in with Quick Connect or with your user name and password.</li>
+                    <li>Grayjay opens the sign-in page. If the server address field is empty, enter your server address again.</li>
+                    <li>
+                        Sign in with your user name and password, or with Quick Connect. For Quick Connect, the page shows a code. Enter that code in a Jellyfin
+                        app that is already signed in. In the Jellyfin web app, Quick Connect is in the user menu.
+                    </li>
                 </ol>
                 <p>When you are signed in, Grayjay closes the sign-in page. Your Jellyfin items then show on the Home page of Grayjay.</p>
-                <p>To use another server, remove the source in Grayjay. Then install the plugin again from this page.</p>
+            </section>
+            <section id="help">
+                <h2>If something does not work</h2>
+                <ul>
+                    <li>
+                        If this page cannot reach your server, make sure that the address is correct and starts with <code>https://</code>. The plugin does not
+                        support http.
+                    </li>
+                    <li>
+                        If the sign-in page cannot reach your server, the server blocks the origin <code>__SITE_URL__</code>. Jellyfin permits every origin,
+                        unless the administrator changed the setting <code>CorsHosts</code> in <code>system.xml</code>. A proxy in front of the server can also
+                        block it.
+                    </li>
+                    <li>To use another server, remove the source in Grayjay. Then install the plugin again from this page.</li>
+                </ul>
             </section>
         </main>
         <script>

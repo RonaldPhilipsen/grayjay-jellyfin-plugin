@@ -142,7 +142,7 @@ export function loginMessage(kind: LoginError["kind"], pagesOrigin: string): str
         case "quick-connect-off":
             return "Quick Connect is off on this server. Sign in with your password."
         case "unreachable":
-            return `The page cannot reach the server. The address can be wrong, or the server can be offline. The server administrator must also permit ${pagesOrigin} in the Jellyfin network settings.`
+            return `The page cannot reach the server. Make sure that the address is correct and that the server is online. If both are true, Jellyfin or a proxy in front of it blocks ${pagesOrigin}. Ask the server administrator to permit it.`
         case "timeout":
             return "Nobody approved the code in time. Start Quick Connect again."
         case "server":
