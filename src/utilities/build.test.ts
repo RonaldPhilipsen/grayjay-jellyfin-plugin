@@ -8,7 +8,7 @@ import { test } from "vitest"
 import { detailsRoutes, homeRoutes, movie, trackerRoutes } from "../testing/helpers.ts"
 import type { Source } from "../testing/helpers.ts"
 import { installStub } from "../testing/stub.ts"
-import { assertPlainScript, buildPages, bundleScript, inlineScript, inlineStyle, pluginVersion, renderConfig, siteName } from "./build.ts"
+import { assertPlainScript, buildPages, bundleScript, inlineScript, inlineStyle, pluginVersion, renderConfig, scriptName, siteName } from "./build.ts"
 
 const template = readFileSync(new URL("../JellyfinConfig.json", import.meta.url), "utf-8")
 
@@ -43,6 +43,14 @@ test("pluginVersion turns a release version into the whole number that Grayjay n
 test("renderConfig sets the version when it gets one", () => {
     assert.equal(JSON.parse(renderConfig(template, env, { version: 2000 })).version, 2000)
     assert.equal(JSON.parse(renderConfig(template, env)).version, JSON.parse(template).version)
+})
+
+test("scriptName gives a name per version", () => {
+    assert.equal(scriptName(5002), "JellyfinScript-5002.js")
+})
+
+test("renderConfig names the versioned script", () => {
+    assert.equal(JSON.parse(renderConfig(template, env, { version: 5002 })).scriptUrl, "./JellyfinScript-5002.js")
 })
 
 test("renderConfig sets allowUrls from ALLOW_URLS", () => {
@@ -170,7 +178,7 @@ function bundleText(): Promise<string> {
     bundled ??= (async () => {
         const dir = mkdtempSync(join(tmpdir(), "jellyfin-bundle-"))
         try {
-            return readFileSync(await bundleScript(dir), "utf-8")
+            return readFileSync(await bundleScript(dir, "JellyfinScript.js"), "utf-8")
         } finally {
             rmSync(dir, { recursive: true, force: true })
         }

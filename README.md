@@ -108,7 +108,7 @@ PAGES_URL=https://www.example.org/jellyfin
 
 The build writes these files to the `build` folder:
 
-- `JellyfinConfig.json`, `JellyfinScript.js` and `JellyfinIcon.png` are the plugin files.
+- `JellyfinConfig.json`, `JellyfinScript-<version>.js` and `JellyfinIcon.png` are the plugin files. Each version of the script has its own name, so a new configuration never points to an old script. The file `SCRIPT_NAME` holds the name.
 - The `pages` folder holds the install page, the login page and the completion page.
 
 If the build fails, read the message in the terminal. It names the missing or wrong value.
@@ -136,7 +136,7 @@ openssl genrsa 2048 | base64 -w 0
 2. Save the output in a safe place. Never put it in the repository.
 3. Export the output as the environment variable `SIGNING_PRIVATE_KEY`. The `sign.sh` script does not read the `.env` file.
 4. Build the plugin.
-5. Run `sh sign.sh build/JellyfinScript.js build/JellyfinConfig.json`.
+5. Run `sh sign.sh "build/$(cat build/SCRIPT_NAME)" build/JellyfinConfig.json`.
 
 The last command adds the signature and the public key to the file `build/JellyfinConfig.json`.
 

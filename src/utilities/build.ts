@@ -70,6 +70,14 @@ export function pluginVersion(release: string | undefined, fallback: number): nu
     return major * 1_000_000 + minor * 1000 + patch
 }
 
+/**
+ * The file name of the plugin script for a version. Each version has its own name, so that a new
+ * configuration never points to an old script that a cache or an upload in progress still serves.
+ */
+export function scriptName(version: number): string {
+    return `JellyfinScript-${version}.js`
+}
+
 export function renderConfig(template: string, env: BuildEnv, options: { allowHttp?: boolean; version?: number } = {}): string {
     // The plugin address is checked here too, so that a build without it fails early.
     const { pagesUrl } = readAddresses(env, options.allowHttp ?? false)
@@ -79,7 +87,10 @@ export function renderConfig(template: string, env: BuildEnv, options: { allowHt
     if (options.version === undefined && allowUrls === undefined) return text
     const config = JSON.parse(text) as Record<string, unknown>
     if (allowUrls !== undefined) config["allowUrls"] = allowUrls
-    if (options.version !== undefined) config["version"] = options.version
+    if (options.version !== undefined) {
+        config["version"] = options.version
+        config["scriptUrl"] = `./${scriptName(options.version)}`
+    }
     return JSON.stringify(config, null, 2) + "\n"
 }
 
@@ -163,16 +174,16 @@ export async function buildPages(
 
 /** Throws if the text has an import or export line. Grayjay loads the script as a plain script, not as a module. */
 export function assertPlainScript(text: string): void {
-    if (/^import /m.test(text)) throw new Error("JellyfinScript.js has an import line")
-    if (/^export /m.test(text)) throw new Error("JellyfinScript.js has an export line")
+    if (/^import /m.test(text)) throw new Error("The plugin script has an import line")
+    if (/^export /m.test(text)) throw new Error("The plugin script has an export line")
 }
 
 /**
  * Bundles the script and its modules into one file in `outDir` and returns its path.
  * The bundle is not minified and keeps the syntax of the source, because Grayjay runs a current V8.
  */
-export async function bundleScript(outDir: string): Promise<string> {
-    const file = join(outDir, "JellyfinScript.js")
+export async function bundleScript(outDir: string, name: string): Promise<string> {
+    const file = join(outDir, name)
     await rolldown({
         input: fileURLToPath(new URL("../JellyfinScript.ts", import.meta.url)),
         platform: "neutral",
@@ -199,12 +210,13 @@ export function loadEnvFile(path: string, target: Record<string, string | undefi
 async function build(): Promise<void> {
     loadEnvFile(".env", process.env)
     rmSync("build", { recursive: true, force: true })
-    await bundleScript("build")
-
     const template = readFileSync("src/JellyfinConfig.json", "utf-8")
     const allowHttp = process.env["JELLYFIN_DEV"] === "1"
     // The release workflow sets RELEASE_VERSION. Other builds keep the version of the template.
     const version = pluginVersion(process.env["RELEASE_VERSION"], (JSON.parse(template) as { version: number }).version)
+    await bundleScript("build", scriptName(version))
+    // The release workflow reads the script name from this file.
+    writeFileSync("build/SCRIPT_NAME", scriptName(version))
     writeFileSync("build/JellyfinConfig.json", renderConfig(template, process.env, { allowHttp, version }))
     copyFileSync("assets/JellyfinIcon.png", "build/JellyfinIcon.png")
 

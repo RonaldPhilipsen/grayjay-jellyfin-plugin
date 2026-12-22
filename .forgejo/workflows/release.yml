@@ -72,12 +72,15 @@ jobs:
           RELEASE_VERSION: ${{ env.VERSION }}
           # Optional. Without it, the plugin can reach every host. See "Limit the hosts" in the README.
           ALLOW_URLS: ${{ vars.ALLOW_URLS }}
-        run: aube run build
+        run: |
+          aube run build
+          # The script has a name per version, for example JellyfinScript-5002.js.
+          echo "SCRIPT=$(cat build/SCRIPT_NAME)" >> "$GITHUB_ENV"
 
       - name: Sign
         env:
           SIGNING_PRIVATE_KEY: ${{ secrets.SIGNING_PRIVATE_KEY }}
-        run: sh sign.sh build/JellyfinScript.js build/JellyfinConfig.json
+        run: sh sign.sh "build/$SCRIPT" build/JellyfinConfig.json
 
       # The job does not run as root, so cosign goes into the home folder. The checksum list of the
       # cosign release must name the downloaded file, or the step stops.
@@ -118,7 +121,7 @@ jobs:
               cosign verify-blob --key cosign.pub --bundle SHA256SUMS.cosign.bundle SHA256SUMS
             )
           }
-          (cd build && sha256sum JellyfinConfig.json JellyfinScript.js JellyfinIcon.png > SHA256SUMS)
+          (cd build && sha256sum JellyfinConfig.json "$SCRIPT" JellyfinIcon.png > SHA256SUMS)
           sign_folder build
           # The list is made before any signature file exists, so it never names itself.
           (cd build/pages && find . -type f -print0 | sort -z | xargs -0 sha256sum | sed 's#  \./#  #' > "$RUNNER_TEMP/SHA256SUMS")
@@ -153,7 +156,7 @@ jobs:
             exit 1
           fi
           ID=$(jq -r '.id' "$RUNNER_TEMP/release.json")
-          for f in JellyfinConfig.json JellyfinScript.js JellyfinIcon.png SHA256SUMS SHA256SUMS.cosign.bundle cosign.pub; do
+          for f in JellyfinConfig.json "$SCRIPT" JellyfinIcon.png SHA256SUMS SHA256SUMS.cosign.bundle cosign.pub; do
             if jq -e --arg f "$f" 'any(.assets[]?; .name == $f)' "$RUNNER_TEMP/release.json" >/dev/null; then
               echo "The release already has $f."
               continue
@@ -169,7 +172,7 @@ jobs:
         run: |
           AUTH="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w 0)"
           mkdir "$RUNNER_TEMP/release"
-          cp build/JellyfinConfig.json build/JellyfinScript.js build/JellyfinIcon.png \
+          cp build/JellyfinConfig.json "build/$SCRIPT" build/JellyfinIcon.png \
             build/SHA256SUMS build/SHA256SUMS.cosign.bundle build/cosign.pub "$RUNNER_TEMP/release/"
           cd "$RUNNER_TEMP/release"
           git init --quiet --initial-branch=release
@@ -191,7 +194,7 @@ jobs:
           name: plugin
           path: |
             build/JellyfinConfig.json
-            build/JellyfinScript.js
+            build/JellyfinScript-*.js
             build/JellyfinIcon.png
             build/SHA256SUMS
             build/SHA256SUMS.cosign.bundle
@@ -259,6 +262,8 @@ jobs:
           esac
           if [ -n "$S3_ENDPOINT" ]; then set -- --endpoint-url "$S3_ENDPOINT"; fi
           DEST="s3://${PLUGIN_S3_URI%/}"
-          for f in JellyfinScript.js JellyfinIcon.png cosign.pub SHA256SUMS SHA256SUMS.cosign.bundle JellyfinConfig.json; do
+          # The script goes first and the configuration last, so that the configuration never names a missing script.
+          SCRIPT=$(cd plugin && ls JellyfinScript-*.js)
+          for f in "$SCRIPT" JellyfinIcon.png cosign.pub SHA256SUMS SHA256SUMS.cosign.bundle JellyfinConfig.json; do
             aws s3 cp "plugin/$f" "$DEST/$f" --cache-control no-cache "$@"
           done

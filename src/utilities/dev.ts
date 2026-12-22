@@ -1,4 +1,5 @@
 import { createServer } from "node:http"
+import { readFileSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { networkInterfaces } from "node:os"
 import { execFileSync } from "node:child_process"
@@ -6,7 +7,6 @@ import { execFileSync } from "node:child_process"
 // Set PORT to use another port, for example when another program uses 8080.
 const PORT = Number(process.env["PORT"] ?? 8080)
 const FILES: Record<string, string> = {
-    "JellyfinScript.js": "application/javascript",
     "JellyfinConfig.json": "application/json",
     "JellyfinIcon.png": "image/png",
 }
@@ -32,6 +32,8 @@ const address = `http://${localAddress()}:${PORT}`
 process.env["PLUGIN_URL"] = address
 process.env["PAGES_URL"] = `${address}/grayjay-jellyfin`
 execFileSync("node", ["src/utilities/build.ts"], { stdio: "inherit" })
+// The script has a name per version. The build writes that name to build/SCRIPT_NAME.
+FILES[readFileSync("build/SCRIPT_NAME", "utf-8")] = "application/javascript"
 
 createServer(async (req, res) => {
     // Only the path counts, so JellyfinConfig.json?server=... works.
