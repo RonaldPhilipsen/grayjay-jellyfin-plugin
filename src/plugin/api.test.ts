@@ -62,6 +62,13 @@ test("serverFromSourceUrl reads the server value", () => {
 test("serverFromSourceUrl uses the first server value and ignores other values and a fragment", () => {
     assert.equal(serverFromSourceUrl(base + "?a=1&server=https%3A%2F%2Fone.example&server=https%3A%2F%2Ftwo.example#x"), "https://one.example")
 })
+test("serverFromSourceUrl ignores a fragment before the query", () => {
+    assert.throws(
+        () => serverFromSourceUrl(base + "#x?server=https%3A%2F%2Fjf.example"),
+        (e: Error) => e.message === NO_SERVER_MESSAGE,
+    )
+    assert.equal(serverFromSourceUrl(base + "?server=https%3A%2F%2Fjf.example#y"), "https://jf.example")
+})
 test("serverFromSourceUrl rejects a missing or unsafe server without showing the address", () => {
     for (const bad of [
         undefined,

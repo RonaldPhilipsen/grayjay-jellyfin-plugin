@@ -214,3 +214,9 @@ summary {
 details p {
     margin: 0.5rem 0 0;
 }
+
+/* The Copy button sits under the address that it copies. */
+#copy-config {
+    margin-top: 0.4rem;
+    padding: 0.1rem 0.6rem;
+}

@@ -1,4 +1,4 @@
-import { checkServer, normalizeServer } from "./server.ts"
+import { checkServer, normalizeServer, notJellyfinMessage } from "./server.ts"
 
 export type Device = { name: "Grayjay Android" | "Grayjay Desktop"; id: string }
 
@@ -17,11 +17,14 @@ const POLL_LIMIT_MS = 300000
 /** A login failure. The message holds a step name and an HTTP status at most, never a secret. */
 export class LoginError extends Error {
     kind: LoginErrorKind
+    /** The HTTP status of the reply, if the server answered with an error. */
+    status: number | undefined
 
-    constructor(kind: LoginErrorKind, message: string) {
+    constructor(kind: LoginErrorKind, message: string, status?: number) {
         super(message)
         this.name = "LoginError"
         this.kind = kind
+        this.status = status
     }
 }
 
@@ -59,7 +62,7 @@ async function call(server: string, request: Call, deps: Deps): Promise<unknown>
         if (error instanceof DOMException && error.name === "AbortError") throw error
         throw new LoginError("unreachable", `${request.step}: no answer`)
     }
-    if (!response.ok) throw new LoginError("server", `${request.step}: HTTP ${response.status}`)
+    if (!response.ok) throw new LoginError("server", `${request.step}: HTTP ${response.status}`, response.status)
     const text = await response.text()
     try {
         return text ? JSON.parse(text) : null
@@ -84,7 +87,7 @@ export async function passwordLogin(server: string, user: string, password: stri
         )
         return tokenFrom(answer, step)
     } catch (error) {
-        if (error instanceof LoginError && error.message.endsWith("HTTP 401")) throw new LoginError("wrong-password", error.message)
+        if (error instanceof LoginError && error.status === 401) throw new LoginError("wrong-password", error.message, error.status)
         throw error
     }
 }
@@ -110,6 +113,8 @@ export async function quickConnectLogin(
     const begin = deps.now()
     while (deps.now() - begin < POLL_LIMIT_MS) {
         await deps.sleep(POLL_INTERVAL_MS)
+        // The wait can end after the time limit. Then no poll follows.
+        if (deps.now() - begin >= POLL_LIMIT_MS) break
         if (signal?.aborted) throw new DOMException("Quick Connect was cancelled.", "AbortError")
         const status = (await call(
             server,
@@ -215,11 +220,11 @@ export function startLoginPage(doc: Document, doneUrl: string, version: string):
         }
         const check = await checkServer(server.url, deps.fetch)
         if (signal.aborted) return undefined
-        if (check === "not-jellyfin") {
-            message.textContent = "This address does not belong to a Jellyfin server. Check the address and try again."
+        if (check.kind === "not-jellyfin") {
+            message.textContent = notJellyfinMessage(check.reason)
             return undefined
         }
-        if (check === "unreachable") {
+        if (check.kind === "unreachable") {
             message.textContent = loginMessage("unreachable", pagesOrigin)
             return undefined
         }
@@ -230,6 +235,8 @@ export function startLoginPage(doc: Document, doneUrl: string, version: string):
 
     const showError = (error: unknown): void => {
         if (error instanceof DOMException && error.name === "AbortError") return
+        // An old Quick Connect code no longer works after an error.
+        code.textContent = ""
         if (error instanceof LoginError) {
             message.textContent =
                 error.kind === "server" ? `${loginMessage(error.kind, pagesOrigin)} (${error.message})` : loginMessage(error.kind, pagesOrigin)

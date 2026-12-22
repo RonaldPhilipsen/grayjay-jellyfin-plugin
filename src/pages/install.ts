@@ -1,5 +1,5 @@
 import qrcode from "qrcode-generator"
-import { checkServer, normalizeServer } from "./server.ts"
+import { checkServer, normalizeServer, notJellyfinMessage } from "./server.ts"
 
 export function installLinks(pluginUrl: string, server: string): { configUrl: string; grayjayUrl: string } {
     const configUrl = `${pluginUrl}/JellyfinConfig.json?server=${encodeURIComponent(server)}`
@@ -28,6 +28,16 @@ export function startInstallPage(doc: Document, pluginUrl: string): void {
     const link = element<HTMLAnchorElement>(doc, "install-link")
     const qr = element<HTMLElement>(doc, "qr")
     const configText = element<HTMLElement>(doc, "config-url")
+    const copy = element<HTMLButtonElement>(doc, "copy-config")
+
+    copy.addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(configText.textContent ?? "")
+            copy.textContent = "Copied"
+        } catch {
+            copy.textContent = "Select the address and copy it"
+        }
+    })
 
     const fail = (text: string): void => {
         message.textContent = text
@@ -44,13 +54,19 @@ export function startInstallPage(doc: Document, pluginUrl: string): void {
         message.textContent = "Checking the server."
         try {
             const check = await checkServer(server.url, fetch)
-            if (check === "not-jellyfin") return fail("This address does not belong to a Jellyfin server. Check the address and try again.")
+            if (check.kind === "not-jellyfin") return fail(notJellyfinMessage(check.reason))
             const { configUrl, grayjayUrl } = installLinks(pluginUrl, server.url)
             link.href = grayjayUrl
-            qr.innerHTML = qrSvg(grayjayUrl)
+            try {
+                qr.innerHTML = qrSvg(grayjayUrl)
+            } catch {
+                // A very long address does not fit in a QR code. The link and the address still work.
+                qr.innerHTML = ""
+            }
             configText.textContent = configUrl
+            copy.textContent = "Copy"
             message.textContent =
-                check === "unreachable"
+                check.kind === "unreachable"
                     ? "The page cannot check this server. The server may block requests from this page, or it may be offline. You can still install the plugin."
                     : ""
             result.hidden = false

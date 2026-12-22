@@ -21,14 +21,24 @@ test("normalizeServer rejects http and empty input", () => {
 
 test("checkServer tells Jellyfin from other replies", async () => {
     const reply = (body: unknown) => (async () => new Response(JSON.stringify(body))) as typeof fetch
-    assert.equal(await checkServer("https://jf.example", reply({ ProductName: "Jellyfin Server" })), "jellyfin")
-    assert.equal(await checkServer("https://jf.example", reply({ ProductName: "Other" })), "not-jellyfin")
-    assert.equal(await checkServer("https://jf.example", (async () => new Response("<html>")) as typeof fetch), "not-jellyfin")
-    assert.equal(
+    assert.deepEqual(await checkServer("https://jf.example", reply({ ProductName: "Jellyfin Server" })), { kind: "jellyfin" })
+    assert.deepEqual(await checkServer("https://jf.example", reply({ ProductName: "Emby" })), {
+        kind: "not-jellyfin",
+        reason: 'the reply has no ProductName "Jellyfin Server"',
+    })
+    assert.deepEqual(await checkServer("https://jf.example", (async () => new Response("<html>")) as typeof fetch), {
+        kind: "not-jellyfin",
+        reason: "the reply is not JSON",
+    })
+    assert.deepEqual(await checkServer("https://jf.example", (async () => new Response("<html>", { status: 404 })) as typeof fetch), {
+        kind: "not-jellyfin",
+        reason: "HTTP 404",
+    })
+    assert.deepEqual(
         await checkServer("https://jf.example", (async () => {
             throw new TypeError("Failed to fetch")
         }) as typeof fetch),
-        "unreachable",
+        { kind: "unreachable" },
     )
 })
 
@@ -47,4 +57,10 @@ test("normalizeServer treats an address without a scheme as https", () => {
     assert.deepEqual(normalizeServer("jf.example.org"), { ok: true, url: "https://jf.example.org" })
     assert.deepEqual(normalizeServer(" jf.example:8920/web/ "), { ok: true, url: "https://jf.example:8920" })
     assert.deepEqual(normalizeServer("example.org/jellyfin"), { ok: true, url: "https://example.org/jellyfin" })
+})
+
+test("normalizeServer gives the https message for http:/ and https:/ typos", () => {
+    for (const typo of ["http:/jf.example", "https:/jf.example", "HTTP:jf.example"]) {
+        assert.deepEqual(normalizeServer(typo), { ok: false, message: "The plugin supports only servers with https." })
+    }
 })

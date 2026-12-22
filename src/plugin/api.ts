@@ -8,10 +8,13 @@ export const NO_SERVER_MESSAGE = "This installation has no valid Jellyfin server
 
 /** Reads the `server` value from the install address. The message never shows the address. */
 export function serverFromSourceUrl(sourceUrl: string | undefined): string {
-    const queryStart = (sourceUrl ?? "").indexOf("?")
-    if (sourceUrl === undefined || queryStart === -1) throw new ScriptException(NO_SERVER_MESSAGE)
-    const fragmentStart = sourceUrl.indexOf("#", queryStart)
-    const query = sourceUrl.slice(queryStart + 1, fragmentStart === -1 ? undefined : fragmentStart)
+    if (sourceUrl === undefined) throw new ScriptException(NO_SERVER_MESSAGE)
+    // A fragment ends the address, so a "?" after a "#" does not start a query.
+    const hash = sourceUrl.indexOf("#")
+    const address = hash === -1 ? sourceUrl : sourceUrl.slice(0, hash)
+    const queryStart = address.indexOf("?")
+    if (queryStart === -1) throw new ScriptException(NO_SERVER_MESSAGE)
+    const query = address.slice(queryStart + 1)
     for (const pair of query.split("&")) {
         const equals = pair.indexOf("=")
         const key = equals === -1 ? pair : pair.slice(0, equals)

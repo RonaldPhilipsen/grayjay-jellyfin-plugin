@@ -121,7 +121,8 @@ test("quickConnectLogin gives timeout after 300000 ms", async () => {
         quickConnectLogin(server, device, "2", deps, () => {}),
         (e: LoginError) => e.kind === "timeout",
     )
-    assert.equal(polls, 100)
+    // One poll every 3000 ms, and none at the limit itself.
+    assert.equal(polls, 99)
 })
 
 test("finishLogin sends /Users/Me with the token before it navigates", async () => {
@@ -278,4 +279,77 @@ test("after a failed /Users/Me the user can sign in again", async () => {
     assert.equal(paths.filter((p) => p === "/Users/AuthenticateByName").length, 2)
     assert.equal(me, 2)
     assert.equal(document.getElementById("message")?.textContent, "")
+})
+
+test("a failed request keeps its HTTP status, and only 401 means a wrong password", async () => {
+    const wrong = setup({ "POST /Users/AuthenticateByName": { status: 401 } })
+    await assert.rejects(passwordLogin(server, "ann", "bad", device, "2", wrong.deps), (e: LoginError) => e.kind === "wrong-password" && e.status === 401)
+    const forbidden = setup({ "POST /Users/AuthenticateByName": { status: 403 } })
+    await assert.rejects(passwordLogin(server, "ann", "bad", device, "2", forbidden.deps), (e: LoginError) => e.kind === "server" && e.status === 403)
+})
+
+test("quickConnectLogin sends no poll at or after the time limit", async () => {
+    const pollTimes: number[] = []
+    const { deps } = setup({
+        "GET /QuickConnect/Enabled": { body: true },
+        "POST /QuickConnect/Initiate": { body: { Secret: "s", Code: "1" } },
+        "GET /QuickConnect/Connect?secret=s": () => (pollTimes.push(deps.now()), { body: { Authenticated: false } }),
+    })
+    await assert.rejects(
+        quickConnectLogin(server, device, "2", deps, () => {}),
+        (e: LoginError) => e.kind === "timeout",
+    )
+    assert.ok(pollTimes.length > 0)
+    assert.ok(
+        pollTimes.every((t) => t < 300000),
+        `last poll at ${pollTimes.at(-1)}`,
+    )
+})
+
+test("an error clears the old Quick Connect code", async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal("fetch", async (input: string) => {
+        const path = String(input).slice(server.length)
+        const json = (body: unknown) => new Response(JSON.stringify(body))
+        if (path === "/System/Info/Public") return json({ ProductName: "Jellyfin Server" })
+        if (path === "/QuickConnect/Enabled") return json(true)
+        if (path === "/QuickConnect/Initiate") return json({ Secret: "s", Code: "654321" })
+        return new Response("", { status: 500 })
+    })
+    pageHtml()
+    startLoginPage(document, doneUrl, "2")
+    ;(document.getElementById("quick-connect") as HTMLButtonElement).click()
+    await vi.advanceTimersByTimeAsync(10)
+    assert.match(document.getElementById("code")?.textContent ?? "", /654321/)
+    await vi.advanceTimersByTimeAsync(3500)
+    assert.equal(document.getElementById("code")?.textContent, "")
+    assert.match(document.getElementById("message")?.textContent ?? "", /unexpected answer/)
+})
+
+test("a password login stops the Quick Connect poll", async () => {
+    vi.useFakeTimers()
+    const { log } = stubServer("")
+    pageHtml()
+    startLoginPage(document, doneUrl, "2")
+    ;(document.getElementById("quick-connect") as HTMLButtonElement).click()
+    await vi.advanceTimersByTimeAsync(3500)
+    assert.ok(log.some((r) => r.path.startsWith("/QuickConnect/Connect")))
+    document.getElementById("sign-in")?.click()
+    await vi.advanceTimersByTimeAsync(10000)
+    const me = log.findIndex((r) => r.path === "/Users/Me")
+    assert.ok(me >= 0)
+    const signInAt = log.findIndex((r) => r.path === "/Users/AuthenticateByName")
+    assert.ok(!log.slice(signInAt).some((r) => r.path.startsWith("/QuickConnect/")))
+})
+
+test("the server is not saved after a failed check", async () => {
+    vi.stubGlobal("fetch", async () => new Response("missing", { status: 404 }))
+    pageHtml()
+    localStorage.removeItem("jellyfin.server")
+    ;(document.getElementById("server") as HTMLInputElement).value = "jf.example"
+    startLoginPage(document, doneUrl, "2")
+    ;(document.getElementById("server") as HTMLInputElement).value = "jf.example"
+    document.getElementById("sign-in")?.click()
+    await vi.waitFor(() => assert.match(document.getElementById("message")?.textContent ?? "", /HTTP 404/))
+    assert.equal(localStorage.getItem("jellyfin.server"), null)
 })
