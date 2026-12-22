@@ -55,18 +55,21 @@
             </section>
             <section id="help">
                 <h2>If something does not work</h2>
-                <ul>
-                    <li>
-                        If this page cannot reach your server, make sure that the address is correct and starts with <code>https://</code>. The plugin does not
-                        support http.
-                    </li>
-                    <li>
-                        If the sign-in page cannot reach your server, the server blocks the origin <code>__SITE_URL__</code>. Jellyfin permits every origin,
-                        unless the administrator changed the setting <code>CorsHosts</code> in <code>system.xml</code>. A proxy in front of the server can also
-                        block it.
-                    </li>
-                    <li>To use another server, remove the source in Grayjay. Then install the plugin again from this page.</li>
-                </ul>
+                <details>
+                    <summary>This page cannot reach my server</summary>
+                    <p>Make sure that the address is spelled correctly and starts with <code>https://</code>. The plugin does not support http.</p>
+                </details>
+                <details>
+                    <summary>The sign-in page cannot reach my server</summary>
+                    <p>
+                        The server blocks the origin <code>__SITE_URL__</code>. Jellyfin permits every origin, unless the administrator changed the setting
+                        <code>CorsHosts</code> in <code>system.xml</code>. A proxy in front of the server can also block it.
+                    </p>
+                </details>
+                <details>
+                    <summary>I want to use another server</summary>
+                    <p>Remove the source in Grayjay. Then install the plugin again from this page.</p>
+                </details>
             </section>
         </main>
         <script>

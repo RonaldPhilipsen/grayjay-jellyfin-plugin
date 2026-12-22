@@ -200,3 +200,17 @@ code {
     word-break: break-all;
     user-select: all;
 }
+
+details {
+    border-bottom: 1px solid var(--line);
+    padding: 0.5rem 0;
+}
+
+summary {
+    cursor: pointer;
+    color: var(--accent);
+}
+
+details p {
+    margin: 0.5rem 0 0;
+}
