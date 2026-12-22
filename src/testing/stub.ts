@@ -240,7 +240,7 @@ export function installStub(options: StubOptions = {}, target: object = globalTh
     g["Language"] = Language
     g["log"] = () => {}
     g["plugin"] = {
-        config: { id: "7020876f-b3e9-4efa-b655-123398fdcc96", constants: { baseUrl: "https://jf.test" } },
+        config: { id: "7020876f-b3e9-4efa-b655-123398fdcc96", sourceUrl: "https://plugin.test/JellyfinConfig.json?server=https%3A%2F%2Fjf.test" },
         settings: {},
     }
     g["bridge"] = {

@@ -3,11 +3,17 @@ import { readFile } from "node:fs/promises"
 import { networkInterfaces } from "node:os"
 import { execFileSync } from "node:child_process"
 
-const PORT = 8080
-const TYPES: Record<string, string> = {
+const PORT = Number(process.env["PORT"] ?? 8080)
+const FILES: Record<string, string> = {
     "JellyfinScript.js": "application/javascript",
     "JellyfinConfig.json": "application/json",
     "JellyfinIcon.png": "image/png",
+}
+
+const PAGES: Record<string, string> = {
+    jellyfin: "pages/index.html",
+    "jellyfin/login": "pages/login/index.html",
+    "jellyfin/login/done": "pages/login/done/index.html",
 }
 
 function localAddress(): string {
@@ -19,20 +25,24 @@ function localAddress(): string {
     return "localhost"
 }
 
-// Needs JELLYFIN_URL in the environment or in .env. PLUGIN_URL is this server.
+// This server serves both the plugin files and the pages. The build accepts http only in dev mode.
+process.env["JELLYFIN_DEV"] = "1"
 process.env["PLUGIN_URL"] = `http://${localAddress()}:${PORT}`
+process.env["PAGES_URL"] = `http://${localAddress()}:${PORT}/jellyfin`
 execFileSync("node", ["src/utilities/build.ts"], { stdio: "inherit" })
 
 createServer(async (req, res) => {
-    const name = new URL(req.url ?? "/", "http://x").pathname.replace(/^\//, "")
-    const type = Object.hasOwn(TYPES, name) ? TYPES[name] : undefined
-    if (type === undefined) {
+    // Only the path counts, so JellyfinConfig.json?server=... works.
+    const name = new URL(req.url ?? "/", "http://x").pathname.replace(/^\/+|\/+$/g, "")
+    const page = Object.hasOwn(PAGES, name) ? PAGES[name] : undefined
+    const type = Object.hasOwn(FILES, name) ? FILES[name] : undefined
+    if (page === undefined && type === undefined) {
         res.writeHead(404)
         res.end("File not found")
         return
     }
-    res.writeHead(200, { "Content-Type": type })
-    res.end(await readFile(`build/${name}`))
+    res.writeHead(200, { "Content-Type": page !== undefined ? "text/html; charset=utf-8" : type })
+    res.end(await readFile(`build/${page ?? name}`))
 }).listen(PORT, () => {
     console.log(`Server running at ${process.env["PLUGIN_URL"]}/JellyfinConfig.json`)
 })

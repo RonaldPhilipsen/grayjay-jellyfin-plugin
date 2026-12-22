@@ -76,32 +76,13 @@ jobs:
       - name: Test
         run: aube run test
 
+      # The build turns RELEASE_VERSION into the whole number that Grayjay needs, for example 0.1.0 into 1000.
       - name: Build
         env:
-          JELLYFIN_URL: ${{ vars.JELLYFIN_URL }}
           PLUGIN_URL: ${{ vars.PLUGIN_URL }}
+          PAGES_URL: ${{ vars.PAGES_URL }}
+          RELEASE_VERSION: ${{ env.VERSION }}
         run: aube run build
-
-      # Grayjay needs a whole number that goes up with each release: major * 1000000 + minor * 1000 + patch.
-      # For example, 0.1.0 gives 1000. The signature covers only the script, so this step comes before the signing.
-      - name: Set the plugin version
-        run: |
-          case "$VERSION" in
-            *[!0-9.]* | *..* | .* | *.) echo "'$VERSION' is not a plain version such as 1.2.3."; exit 1 ;;
-          esac
-          MAJOR=${VERSION%%.*}
-          REST=${VERSION#*.}
-          MINOR=${REST%%.*}
-          PATCH=${REST#*.}
-          if [ "$REST" = "$VERSION" ] || [ "$PATCH" = "$REST" ] || [ -z "$MAJOR" ] || [ -z "$MINOR" ] || [ -z "$PATCH" ] || [ "${PATCH#*.}" != "$PATCH" ] \
-            || [ "$MINOR" -ge 1000 ] || [ "$PATCH" -ge 1000 ]; then
-            echo "'$VERSION' does not fit in a Grayjay version."
-            exit 1
-          fi
-          NUMBER=$((MAJOR * 1000000 + MINOR * 1000 + PATCH))
-          jq --argjson v "$NUMBER" '.version = $v' build/JellyfinConfig.json > build/config.tmp
-          mv build/config.tmp build/JellyfinConfig.json
-          echo "Version $VERSION is plugin version $NUMBER."
 
       - name: Sign
         env:
@@ -127,9 +108,9 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/cosign" version
 
-      # Users check the files with:
+      # Each folder gets a SHA256SUMS file, its cosign bundle and the public key. Users check a file with:
       # cosign verify-blob --key cosign.pub --bundle SHA256SUMS.cosign.bundle SHA256SUMS && sha256sum -c SHA256SUMS
-      - name: Sign the plugin files with cosign
+      - name: Sign the plugin files and the pages with cosign
         env:
           COSIGN_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
@@ -139,11 +120,20 @@ jobs:
             echo "The secret COSIGN_PRIVATE_KEY does not match cosign.pub in the repository."
             exit 1
           fi
-          cd build
-          sha256sum JellyfinConfig.json JellyfinScript.js JellyfinIcon.png > SHA256SUMS
-          cosign sign-blob --yes --key env://COSIGN_KEY --bundle SHA256SUMS.cosign.bundle SHA256SUMS
-          cp "$RUNNER_TEMP/cosign.pub" cosign.pub
-          cosign verify-blob --key cosign.pub --bundle SHA256SUMS.cosign.bundle SHA256SUMS
+          sign_folder() {
+            (
+              cd "$1"
+              cosign sign-blob --yes --key env://COSIGN_KEY --bundle SHA256SUMS.cosign.bundle SHA256SUMS
+              cp "$RUNNER_TEMP/cosign.pub" cosign.pub
+              cosign verify-blob --key cosign.pub --bundle SHA256SUMS.cosign.bundle SHA256SUMS
+            )
+          }
+          (cd build && sha256sum JellyfinConfig.json JellyfinScript.js JellyfinIcon.png > SHA256SUMS)
+          sign_folder build
+          # The list is made before any signature file exists, so it never names itself.
+          (cd build/pages && find . -type f -print0 | sort -z | xargs -0 sha256sum | sed 's#  \./#  #' > "$RUNNER_TEMP/SHA256SUMS")
+          mv "$RUNNER_TEMP/SHA256SUMS" build/pages/SHA256SUMS
+          sign_folder build/pages
 
       - name: Publish to the release branch
         env:
@@ -179,6 +169,12 @@ jobs:
           done
           echo "Released $TAG."
 
+      - name: Keep the pages as an artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: pages
+          path: build/pages
+
       - name: Keep the plugin files as an artifact
         uses: actions/upload-artifact@v3
         with:
@@ -191,12 +187,12 @@ jobs:
             build/SHA256SUMS.cosign.bundle
             build/cosign.pub
 
-  # Uploads the plugin files to an S3 bucket, so that users need no access to the git repository.
-  # The job runs only if the variable PLUGIN_S3_URI is set. It needs a runner with the label
+  # Uploads the pages and the plugin files to an S3 bucket, so that users need no access to the git
+  # repository. The job runs only if the variable PAGES_S3_URI is set. It needs a runner with the label
   # site-runner that can reach the S3 server.
   upload:
     needs: release
-    if: vars.PLUGIN_S3_URI != ''
+    if: vars.PAGES_S3_URI != ''
     runs-on: site-runner
     env:
       # The credentials come from the repository secrets. Never print them.
@@ -205,8 +201,15 @@ jobs:
       # The S3 server may need some region name. Set the S3_REGION variable to change it.
       AWS_DEFAULT_REGION: ${{ vars.S3_REGION || 'us-east-1' }}
       S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+      PAGES_S3_URI: ${{ vars.PAGES_S3_URI }}
       PLUGIN_S3_URI: ${{ vars.PLUGIN_S3_URI }}
     steps:
+      - name: Get the pages
+        uses: actions/download-artifact@v3
+        with:
+          name: pages
+          path: pages
+
       - name: Get the plugin files
         uses: actions/download-artifact@v3
         with:
@@ -226,8 +229,19 @@ jobs:
           aws --version
 
       # No --delete: a wrong value must not remove other files of the bucket. No cache, so that a new
-      # configuration never meets an old script. The configuration goes last for the same reason.
+      # page or configuration never meets an old script.
+      - name: Upload the pages
+        run: |
+          case "$PAGES_S3_URI" in
+            ?*/?*) ;;
+            *) echo "PAGES_S3_URI must name a bucket and a folder, for example my-bucket/jellyfin/"; exit 1 ;;
+          esac
+          if [ -n "$S3_ENDPOINT" ]; then set -- --endpoint-url "$S3_ENDPOINT"; fi
+          aws s3 sync pages "s3://$PAGES_S3_URI" --cache-control no-cache "$@"
+
+      # The configuration goes last, so that it never points to a script that is not there yet.
       - name: Upload the plugin files
+        if: env.PLUGIN_S3_URI != ''
         run: |
           case "$PLUGIN_S3_URI" in
             ?*/?*) ;;

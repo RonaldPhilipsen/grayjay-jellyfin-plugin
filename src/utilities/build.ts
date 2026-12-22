@@ -1,41 +1,124 @@
-import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { build as rolldown } from "rolldown"
 
-type BuildEnv = { JELLYFIN_URL?: string | undefined; PLUGIN_URL?: string | undefined }
+export type BuildEnv = { PLUGIN_URL?: string | undefined; PAGES_URL?: string | undefined }
 
 function trimSlash(value: string): string {
     return value.replace(/\/+$/, "")
 }
 
-/** The host name of an address. The error message leaves out the value, so a build log cannot show it. */
-function hostnameOf(value: string, name: string): string {
-    let hostname: string
+/** Throws if the address is not valid. The error message leaves out the value, so a build log cannot show it. */
+function checkAddress(value: string, name: string, allowHttp: boolean): void {
+    let protocol = ""
+    let hostname = ""
     try {
-        hostname = new URL(value).hostname
+        const url = new URL(value)
+        protocol = url.protocol
+        hostname = url.hostname
     } catch {
-        hostname = ""
+        // The checks below throw.
     }
     if (hostname === "") throw new Error(name + " is not a valid address")
-    return hostname
+    if (protocol !== "https:" && !(allowHttp && protocol === "http:")) throw new Error(name + " must start with https://")
 }
 
-export function renderConfig(template: string, env: BuildEnv): string {
-    if (!env.JELLYFIN_URL) throw new Error("JELLYFIN_URL is not set")
+/** Reads and checks the two addresses and removes their trailing slashes. */
+function readAddresses(env: BuildEnv, allowHttp: boolean): { pluginUrl: string; pagesUrl: string } {
     if (!env.PLUGIN_URL) throw new Error("PLUGIN_URL is not set")
-    const jellyfinUrl = trimSlash(env.JELLYFIN_URL)
+    if (!env.PAGES_URL) throw new Error("PAGES_URL is not set")
     const pluginUrl = trimSlash(env.PLUGIN_URL)
-    const jellyfinHost = hostnameOf(jellyfinUrl, "JELLYFIN_URL")
-    hostnameOf(pluginUrl, "PLUGIN_URL")
-    const values: Record<string, string> = {
-        __JELLYFIN_URL__: jellyfinUrl,
-        // Grayjay compares allowUrls with the host name without the port.
-        __JELLYFIN_HOST__: jellyfinHost,
-        __PLUGIN_URL__: pluginUrl,
-        __PLUGIN_REPO_URL__: pluginUrl.replace(/\/raw\/branch\/release$/, ""),
+    const pagesUrl = trimSlash(env.PAGES_URL)
+    checkAddress(pluginUrl, "PLUGIN_URL", allowHttp)
+    checkAddress(pagesUrl, "PAGES_URL", allowHttp)
+    return { pluginUrl, pagesUrl }
+}
+
+/**
+ * Turns a release version such as "0.2.0" into the whole number that Grayjay needs:
+ * major * 1000000 + minor * 1000 + patch. Without a release version, it returns `fallback`.
+ */
+export function pluginVersion(release: string | undefined, fallback: number): number {
+    if (!release) return fallback
+    const match = /^(\d+)\.(\d{1,3})\.(\d{1,3})$/.exec(release)
+    if (!match) throw new Error(`RELEASE_VERSION "${release}" is not a version such as 1.2.3 with parts below 1000`)
+    const [, major, minor, patch] = match.map(Number) as [number, number, number, number]
+    return major * 1_000_000 + minor * 1000 + patch
+}
+
+export function renderConfig(template: string, env: BuildEnv, options: { allowHttp?: boolean; version?: number } = {}): string {
+    // The plugin address is checked here too, so that a build without it fails early.
+    const { pagesUrl } = readAddresses(env, options.allowHttp ?? false)
+    const values: Record<string, string> = { __PAGES_URL__: pagesUrl }
+    const text = template.replace(/__[A-Z_]+__/g, (name) => values[name] ?? name)
+    if (options.version === undefined) return text
+    return JSON.stringify({ ...(JSON.parse(text) as object), version: options.version }, null, 2) + "\n"
+}
+
+/** Puts the script in place of the marker in the page. Throws if the script could end the script element early. */
+export function inlineScript(html: string, script: string): string {
+    if (/<\/script/i.test(script)) throw new Error("A page script contains a closing script tag")
+    // A function as the replacement keeps `$` in the script as it is.
+    return html.replace("<!--SCRIPT-->", () => script)
+}
+
+/** Splits the host of the pages address for the page header: "www.example.org" gives "www.example" and ".org". */
+export function siteName(pagesUrl: string): { name: string; end: string } {
+    const host = new URL(pagesUrl).hostname
+    const dot = host.lastIndexOf(".")
+    return dot > 0 ? { name: host.slice(0, dot), end: host.slice(dot) } : { name: host, end: "" }
+}
+
+/** Puts the stylesheet in place of the marker in the page. Throws if the stylesheet could end the style element early. */
+export function inlineStyle(html: string, css: string): string {
+    if (/<\/style/i.test(css)) throw new Error("The page stylesheet contains a closing style tag")
+    return html.replace("/*STYLE*/", () => css)
+}
+
+async function bundlePage(entry: string): Promise<string> {
+    const dir = mkdtempSync(join(tmpdir(), "jellyfin-page-"))
+    try {
+        const file = join(dir, "page.js")
+        await rolldown({
+            input: fileURLToPath(new URL("../pages/" + entry, import.meta.url)),
+            platform: "browser",
+            tsconfig: fileURLToPath(new URL("../../tsconfig.json", import.meta.url)),
+            output: { file, format: "iife", minify: false },
+        })
+        return readFileSync(file, "utf-8")
+    } finally {
+        rmSync(dir, { recursive: true, force: true })
     }
-    return template.replace(/__[A-Z_]+__/g, (name) => values[name] ?? name)
+}
+
+/** Writes the install page, the login page, and the done page into `outDir`. */
+export async function buildPages(outDir: string, env: Required<BuildEnv>, version: number, options: { allowHttp?: boolean } = {}): Promise<void> {
+    const { pluginUrl, pagesUrl } = readAddresses(env, options.allowHttp ?? false)
+    const site = siteName(pagesUrl)
+    const values: Record<string, string> = {
+        __PLUGIN_URL__: pluginUrl,
+        __PAGES_URL__: pagesUrl,
+        __VERSION__: String(version),
+        __SITE_URL__: new URL(pagesUrl).origin,
+        __SITE_NAME__: site.name,
+        __SITE_END__: site.end,
+    }
+    const fill = (text: string): string => text.replace(/__(PLUGIN_URL|PAGES_URL|VERSION|SITE_URL|SITE_NAME|SITE_END)__/g, (name) => values[name] ?? name)
+    const read = (name: string): string => readFileSync(fileURLToPath(new URL("../pages/" + name, import.meta.url)), "utf-8")
+    const css = read("style.css")
+    const page = (name: string): string => inlineStyle(read(name), css)
+    const pages: [string, string][] = [
+        ["index.html", inlineScript(page("install.html"), await bundlePage("install.entry.ts"))],
+        ["login/index.html", inlineScript(page("login.html"), await bundlePage("login.entry.ts"))],
+        ["login/done/index.html", page("done.html")],
+    ]
+    for (const [path, html] of pages) {
+        const file = join(outDir, path)
+        mkdirSync(dirname(file), { recursive: true })
+        writeFileSync(file, fill(html))
+    }
 }
 
 /** Throws if the text has an import or export line. Grayjay loads the script as a plain script, not as a module. */
@@ -79,8 +162,14 @@ async function build(): Promise<void> {
     await bundleScript("build")
 
     const template = readFileSync("src/JellyfinConfig.json", "utf-8")
-    writeFileSync("build/JellyfinConfig.json", renderConfig(template, process.env))
+    const allowHttp = process.env["JELLYFIN_DEV"] === "1"
+    // The release workflow sets RELEASE_VERSION. Other builds keep the version of the template.
+    const version = pluginVersion(process.env["RELEASE_VERSION"], (JSON.parse(template) as { version: number }).version)
+    writeFileSync("build/JellyfinConfig.json", renderConfig(template, process.env, { allowHttp, version }))
     copyFileSync("assets/JellyfinIcon.png", "build/JellyfinIcon.png")
+
+    const { PLUGIN_URL = "", PAGES_URL = "" } = process.env
+    await buildPages("build/pages", { PLUGIN_URL, PAGES_URL }, version, { allowHttp })
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await build()

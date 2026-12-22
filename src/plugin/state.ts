@@ -9,6 +9,8 @@ export type PlaySession = { mediaSourceId: string; playSessionId: string; playMe
 export const state: {
     pluginSettings: Record<string, unknown>
     cachedUserId: string | undefined
+    /** The address of the server, from `sourceUrl`. */
+    cachedBaseUrl: string | undefined
     /** The access token of the user. Only way B reads it. It is part of the saved state. */
     cachedToken: string | undefined
     /** The item that the user opened last. `accessToken` asks the server about it. */
@@ -22,6 +24,7 @@ export const state: {
 } = {
     pluginSettings: {},
     cachedUserId: undefined,
+    cachedBaseUrl: undefined,
     cachedToken: undefined,
     currentItemId: undefined,
     playSessions: new Map(),
@@ -33,6 +36,7 @@ export const state: {
 export function resetState(): void {
     state.pluginSettings = {}
     state.cachedUserId = undefined
+    state.cachedBaseUrl = undefined
     state.cachedToken = undefined
     state.currentItemId = undefined
     state.playSessions.clear()

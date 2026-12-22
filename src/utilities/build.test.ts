@@ -8,42 +8,104 @@ import { test } from "vitest"
 import { detailsRoutes, homeRoutes, movie, trackerRoutes } from "../testing/helpers.ts"
 import type { Source } from "../testing/helpers.ts"
 import { installStub } from "../testing/stub.ts"
-import { assertPlainScript, bundleScript, renderConfig } from "./build.ts"
+import { assertPlainScript, buildPages, bundleScript, inlineScript, inlineStyle, pluginVersion, renderConfig, siteName } from "./build.ts"
 
 const template = readFileSync(new URL("../JellyfinConfig.json", import.meta.url), "utf-8")
 
-test("renderConfig replaces every placeholder", () => {
-    const out = renderConfig(template, { JELLYFIN_URL: "https://jf.example/", PLUGIN_URL: "https://git.example/o/r/raw/branch/release" })
+const env = { PLUGIN_URL: "https://plugin.test/o/r/raw/branch/release/", PAGES_URL: "https://pages.test/jellyfin/" }
+
+test("renderConfig fills the plugin and pages addresses", () => {
+    const out = renderConfig(template, env)
     const config = JSON.parse(out)
-    assert.equal(config.constants.baseUrl, "https://jf.example")
-    assert.deepEqual(config.allowUrls, ["jf.example"])
-    assert.equal(config.sourceUrl, "https://git.example/o/r/raw/branch/release/JellyfinConfig.json")
-    assert.equal(config.repositoryUrl, "https://git.example/o/r")
+    assert.equal(config.sourceUrl, undefined)
+    assert.equal(config.constants, undefined)
+    assert.deepEqual(config.allowUrls, ["everywhere"])
+    assert.equal(config.platformUrl, "https://jellyfin.org")
+    assert.equal(config.authentication.loginUrl, "https://pages.test/jellyfin/login")
+    assert.equal(config.authentication.completionUrl, "https://pages.test/jellyfin/login/done?*")
+    assert.deepEqual(config.authenticationDesktop, config.authentication)
+    assert.equal(config.repositoryUrl, "https://pages.test/jellyfin")
+    assert.equal(config.authorUrl, "https://pages.test/jellyfin")
     assert.ok(!out.includes("__"))
 })
 
-test("renderConfig names the missing variable", () => {
-    assert.throws(() => renderConfig(template, { PLUGIN_URL: "https://git.example" }), /JELLYFIN_URL is not set/)
-    assert.throws(() => renderConfig(template, { JELLYFIN_URL: "https://jf.example" }), /PLUGIN_URL is not set/)
+test("pluginVersion turns a release version into the whole number that Grayjay needs", () => {
+    assert.equal(pluginVersion("0.1.0", 2), 1000)
+    assert.equal(pluginVersion("0.2.0", 2), 2000)
+    assert.equal(pluginVersion("1.2.3", 2), 1002003)
+    assert.equal(pluginVersion(undefined, 2), 2)
+    assert.equal(pluginVersion("", 2), 2)
+    for (const bad of ["1.2", "1.2.3.4", "1.2.3-rc.0", "v1.2.3", "0.1000.0", "1.2.1000"]) {
+        assert.throws(() => pluginVersion(bad, 2), /RELEASE_VERSION/)
+    }
 })
 
-test("renderConfig uses the host name without the port in allowUrls", () => {
-    const config = JSON.parse(renderConfig(template, { JELLYFIN_URL: "https://jf.example:8920", PLUGIN_URL: "https://git.example/o/r/raw/branch/release" }))
-    assert.equal(config.constants.baseUrl, "https://jf.example:8920")
-    assert.deepEqual(config.allowUrls, ["jf.example"])
+test("renderConfig sets the version when it gets one", () => {
+    assert.equal(JSON.parse(renderConfig(template, env, { version: 2000 })).version, 2000)
+    assert.equal(JSON.parse(renderConfig(template, env)).version, JSON.parse(template).version)
+})
+
+test("renderConfig names the missing variable", () => {
+    assert.throws(() => renderConfig(template, { PAGES_URL: env.PAGES_URL }), /PLUGIN_URL is not set/)
+    assert.throws(() => renderConfig(template, { PLUGIN_URL: env.PLUGIN_URL }), /PAGES_URL is not set/)
+})
+
+test("renderConfig needs https unless allowHttp is set", () => {
+    const http = { PLUGIN_URL: env.PLUGIN_URL, PAGES_URL: "http://pages.test/jellyfin" }
+    assert.throws(() => renderConfig(template, http), /PAGES_URL must start with https:\/\//)
+    assert.doesNotThrow(() => renderConfig(template, { PLUGIN_URL: "http://plugin.test", PAGES_URL: http.PAGES_URL }, { allowHttp: true }))
 })
 
 test("a malformed address gives a message without the value", () => {
     const secret = "not-a-url-secret"
-    for (const env of [
-        { JELLYFIN_URL: secret, PLUGIN_URL: "https://git.example" },
-        { JELLYFIN_URL: "https://jf.example", PLUGIN_URL: secret },
+    for (const bad of [
+        { ...env, PLUGIN_URL: secret },
+        { ...env, PAGES_URL: secret },
     ]) {
         assert.throws(
-            () => renderConfig(template, env),
+            () => renderConfig(template, bad),
             (e: Error) => /is not a valid address/.test(e.message) && !inspect(e).includes(secret),
         )
     }
+})
+
+test("buildPages fills the placeholders and inlines the scripts", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "jellyfin-pages-"))
+    try {
+        await buildPages(dir, env, 2)
+        const files = ["index.html", "login/index.html", "login/done/index.html"].map((name) => readFileSync(join(dir, name), "utf-8"))
+        for (const text of files) {
+            assert.doesNotMatch(text, /__(PLUGIN_URL|PAGES_URL|VERSION|SITE_URL|SITE_NAME|SITE_END)__/)
+            assert.ok(!text.includes("<!--SCRIPT-->"))
+            assert.ok(!text.includes("/*STYLE*/"))
+            assert.match(text, /--accent: #00cdff/)
+            assert.doesNotMatch(text, /<script src=/)
+        }
+        assert.ok(files[0]?.includes("https://plugin.test/o/r/raw/branch/release"))
+        assert.ok(!files[0]?.includes("release//"))
+        assert.ok(files[1]?.includes("https://pages.test/jellyfin/login/done"))
+        for (const text of files) assert.ok(text.includes(">pages<span>.test</span></"))
+        assert.ok(files[0]?.includes('<a class="brand" href="https://pages.test/">'))
+        assert.ok(!files[1]?.includes('<a class="brand"'))
+    } finally {
+        rmSync(dir, { recursive: true, force: true })
+    }
+})
+
+test("inlineScript puts the script in the page and refuses a closing script tag", () => {
+    assert.equal(inlineScript("<script><!--SCRIPT--></script>", "a = '$&'"), "<script>a = '$&'</script>")
+    assert.throws(() => inlineScript("<script><!--SCRIPT--></script>", 'x = "</script>"'), /closing script tag/)
+    assert.throws(() => inlineScript("<script><!--SCRIPT--></script>", 'x = "</SCRIPT >"'), /closing script tag/)
+})
+
+test("siteName splits the host of the pages address into a name and its last part", () => {
+    assert.deepEqual(siteName("https://www.example.org/jellyfin"), { name: "www.example", end: ".org" })
+    assert.deepEqual(siteName("http://localhost:8092/jellyfin"), { name: "localhost", end: "" })
+})
+
+test("inlineStyle puts the stylesheet in the page and refuses a closing style tag", () => {
+    assert.equal(inlineStyle("<style>/*STYLE*/</style>", "a::after { content: '$&' }"), "<style>a::after { content: '$&' }</style>")
+    assert.throws(() => inlineStyle("<style>/*STYLE*/</style>", "p { } </style >"), /closing style tag/)
 })
 
 test("assertPlainScript throws on an import or export line", () => {

@@ -3,6 +3,7 @@ import { test } from "vitest"
 import { itemUrl, kindOf, parseItemUrl } from "./links.ts"
 import { jellyfin } from "../testing/helpers.ts"
 import { installStub } from "../testing/stub.ts"
+import { resetState } from "./state.ts"
 
 test("itemUrl and parseItemUrl agree", () => {
     installStub()
@@ -72,11 +73,14 @@ test("a failed kind lookup is not cached", () => {
 
 test("a base URL with a trailing slash gives no double slash", () => {
     installStub()
-    const constants = (plugin.config as unknown as { constants: { baseUrl: string } }).constants
-    constants.baseUrl = "https://jf.test/"
+    const config = plugin.config as unknown as { sourceUrl: string }
+    const original = config.sourceUrl
+    config.sourceUrl = "https://plugin.test/JellyfinConfig.json?server=https%3A%2F%2Fjf.test%2F"
+    resetState()
     try {
         assert.equal(itemUrl("abc", "v"), "https://jf.test/web/#/details?id=abc&gj=v")
     } finally {
-        constants.baseUrl = "https://jf.test"
+        config.sourceUrl = original
+        resetState()
     }
 })

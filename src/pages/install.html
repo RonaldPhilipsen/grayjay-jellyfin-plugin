@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Install the Jellyfin plugin for Grayjay</title>
+        <style>
+            /*STYLE*/
+        </style>
+    </head>
+    <body>
+        <header>
+            <a class="brand" href="__SITE_URL__/">__SITE_NAME__<span>__SITE_END__</span></a>
+            <p class="title">Jellyfin for Grayjay</p>
+        </header>
+        <main>
+            <h1>Install the Jellyfin plugin for Grayjay</h1>
+            <p>This plugin shows the films, series and music of your Jellyfin server in Grayjay. You install it in three steps.</p>
+            <ol>
+                <li>Enter the address of your Jellyfin server below. The server must use https.</li>
+                <li>Install the plugin in Grayjay. This page shows how, after you choose Continue.</li>
+                <li>Sign in to Jellyfin from Grayjay.</li>
+            </ol>
+            <p>You need Grayjay on your phone or your computer. Get it from <a href="https://grayjay.app">grayjay.app</a>.</p>
+            <form id="install-form">
+                <label for="server">Server address</label>
+                <input id="server" type="text" inputmode="url" autocomplete="url" placeholder="https://jf.example.org" required />
+                <button id="check" type="submit">Continue</button>
+            </form>
+            <p id="message" role="status"></p>
+            <section id="result" hidden>
+                <h2>Install the plugin</h2>
+                <h3>On your phone</h3>
+                <p>Open this page on your phone and choose the button. Grayjay opens and asks you to install the plugin.</p>
+                <p><a id="install-link" class="button" href="#">Install in Grayjay</a></p>
+                <p>Or open this page on a computer, and scan the QR code with your phone.</p>
+                <div id="qr"></div>
+                <h3>On Grayjay Desktop</h3>
+                <ol>
+                    <li>Copy this address: <code id="config-url"></code></li>
+                    <li>In Grayjay, open Sources and choose Install from URL. Paste the address.</li>
+                    <li>The new source is off. Turn it on with its switch.</li>
+                </ol>
+                <h2>Sign in</h2>
+                <ol>
+                    <li>In Grayjay, open Sources, choose Jellyfin, and choose Login.</li>
+                    <li>Grayjay opens the sign-in page. Enter your server address again.</li>
+                    <li>Sign in with Quick Connect or with your user name and password.</li>
+                </ol>
+                <p>When you are signed in, Grayjay closes the sign-in page. Your Jellyfin items then show on the Home page of Grayjay.</p>
+                <p>To use another server, remove the source in Grayjay. Then install the plugin again from this page.</p>
+            </section>
+        </main>
+        <script>
+            <!--SCRIPT-->
+        </script>
+    </body>
+</html>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { api, userId } from "./api.ts"
+import { api, baseUrl, NO_SERVER_MESSAGE, serverFromSourceUrl, userId } from "./api.ts"
 import { installStub } from "../testing/stub.ts"
 
 test("api throws LoginRequiredException when signed out", () => {
@@ -50,4 +50,36 @@ test("api throws a ScriptException when a success reply is not JSON", () => {
         () => api("GET", "/Items", { ApiKey: "secret" }),
         (e: Error) => e instanceof ScriptException && e.message.includes("(not JSON)") && !e.message.includes("html") && !e.message.includes("secret"),
     )
+})
+
+const base = "https://plugin.test/JellyfinConfig.json"
+test("serverFromSourceUrl reads the server value", () => {
+    assert.equal(serverFromSourceUrl(base + "?server=https%3A%2F%2Fjf.example"), "https://jf.example")
+    assert.equal(serverFromSourceUrl(base + "?server=https%3A%2F%2Fjf.example%2F%2F"), "https://jf.example")
+    assert.equal(serverFromSourceUrl(base + "?server=https%3A%2F%2Fexample.org%2Fjellyfin"), "https://example.org/jellyfin")
+    assert.equal(serverFromSourceUrl(base + "?server=https://jf.example:8920"), "https://jf.example:8920")
+})
+test("serverFromSourceUrl uses the first server value and ignores other values and a fragment", () => {
+    assert.equal(serverFromSourceUrl(base + "?a=1&server=https%3A%2F%2Fone.example&server=https%3A%2F%2Ftwo.example#x"), "https://one.example")
+})
+test("serverFromSourceUrl rejects a missing or unsafe server without showing the address", () => {
+    for (const bad of [
+        undefined,
+        base,
+        base + "?server=",
+        base + "?server=http%3A%2F%2Fjf.example",
+        base + "?server=https%3A%2F%2F",
+        base + "?server=https%3A%2F%2F%2F",
+        base + "?server=https%3A%2F%2F%2F%2F",
+        base + "?server=%E0%A4%A",
+    ]) {
+        assert.throws(
+            () => serverFromSourceUrl(bad),
+            (e: Error) => e.message === NO_SERVER_MESSAGE,
+        )
+    }
+})
+test("baseUrl reads plugin.config.sourceUrl", () => {
+    installStub()
+    assert.equal(baseUrl(), "https://jf.test")
 })

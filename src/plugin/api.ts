@@ -4,9 +4,43 @@ import type { UserDto } from "../types.ts"
 import type { QueryValue } from "./constants.ts"
 import { state } from "./state.ts"
 
+export const NO_SERVER_MESSAGE = "This installation has no valid Jellyfin server. Remove the source, and install it again from the install page."
+
+/** Reads the `server` value from the install address. The message never shows the address. */
+export function serverFromSourceUrl(sourceUrl: string | undefined): string {
+    const queryStart = (sourceUrl ?? "").indexOf("?")
+    if (sourceUrl === undefined || queryStart === -1) throw new ScriptException(NO_SERVER_MESSAGE)
+    const fragmentStart = sourceUrl.indexOf("#", queryStart)
+    const query = sourceUrl.slice(queryStart + 1, fragmentStart === -1 ? undefined : fragmentStart)
+    for (const pair of query.split("&")) {
+        const equals = pair.indexOf("=")
+        const key = equals === -1 ? pair : pair.slice(0, equals)
+        let decodedKey: string
+        try {
+            decodedKey = decodeURIComponent(key)
+        } catch {
+            continue
+        }
+        if (decodedKey !== "server") continue
+        let value: string
+        try {
+            value = decodeURIComponent(equals === -1 ? "" : pair.slice(equals + 1))
+        } catch {
+            throw new ScriptException(NO_SERVER_MESSAGE)
+        }
+        const server = value.replace(/\/+$/, "")
+        if (!server.toLowerCase().startsWith("https://") || server.length <= "https://".length) throw new ScriptException(NO_SERVER_MESSAGE)
+        return server
+    }
+    throw new ScriptException(NO_SERVER_MESSAGE)
+}
+
+/** The address of the Jellyfin server. The first call reads it from `plugin.config.sourceUrl`. */
 export function baseUrl(): string {
-    const config = plugin.config as unknown as { constants?: { baseUrl?: string } }
-    return (config.constants?.baseUrl ?? "").replace(/\/+$/, "")
+    if (state.cachedBaseUrl === undefined) {
+        state.cachedBaseUrl = serverFromSourceUrl((plugin.config as unknown as { sourceUrl?: string }).sourceUrl)
+    }
+    return state.cachedBaseUrl
 }
 
 export function api<T>(method: "GET" | "POST", path: string, query?: Record<string, QueryValue>, body?: unknown): T {
