@@ -1,0 +1,57 @@
+{
+  "name": "Jellyfin",
+  "description": "Shows your Jellyfin library in Grayjay.",
+  "author": "Ronald Philipsen",
+  "authorUrl": "https://rphilipsen.nl/grayjay-jellyfin/",
+  "platformUrl": "https://jellyfin.org",
+  "repositoryUrl": "https://rphilipsen.nl/grayjay-jellyfin/",
+  "scriptUrl": "./JellyfinScript-5008.js",
+  "iconUrl": "./JellyfinIcon.png",
+  "version": 5008,
+  "id": "7020876f-b3e9-4efa-b655-123398fdcc96",
+  "scriptSignature": "SnG5PJ1pD76dBzkzhYgOXSchrWev7cjl7Q8zVpxTbBt+BCPnoNWd6XIOYVv054IoAQ5ay2K7ILT9sIZJaEsJ6B6DAoQV5zteGXWQFDpJIJJu+JUkUyIynTkf6IM2hpNZbWP+Gl+uta98gvgxu375MA2/YVRcpQmflewPBpghvmOtJexLKJJiYb1nbeNf9L4X0eQRMqUCpKw26K3tIacqljjRd/27BKHQLQiHq0WHGdxOOZA3uoUho4995TBUzDFaQhLZ/w55VgPMlfyZa9+J9iLxq4w4PayU4+wsVZM8f/pDlAzkGXXHb3+RqeKlMOXPxJLTeAuJJVbHYcUwFjTswQ==",
+  "scriptPublicKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlrgNgGKZkqodzNPSbL35Qyjm7XIwE3isDEjiLe8//PJTCOgdbWBiwup9ioXodxKZ+I3Hc92cC9neIdajC0SFf7xJbmni+E8+dks7t1MizH1XUQBkqfgKKHgG94kkbu51DyWVXnNlkAbSGgS/BUDG5JnTDCC4Bcj8V+t0pzz8TB/XCf8xjEIiBNQs7madXhQhIPviZZfQ+Nt1m5jYxS7ojphBEB6jRFVvDDsKalZlUV4rjWmZQaJn2Fz8LbUnDFXrE4xNSKVxfFTadW1rfkYsh/2C/N57J6tIrwMQVLJ9YtRFz3auFyyzt5Ko1Nyc+44f9w2rcIGabo2do5Rh4s4SCQIDAQAB",
+  "packages": [
+    "Http"
+  ],
+  "allowEval": false,
+  "allowUrls": [
+    "__SERVER_HOST__"
+  ],
+  "authentication": {
+    "loginUrl": "https://rphilipsen.nl/grayjay-jellyfin/login/?server=__SERVER_URL__",
+    "completionUrl": "https://rphilipsen.nl/grayjay-jellyfin/login/done/*",
+    "headersToFind": [
+      "Authorization"
+    ]
+  },
+  "authenticationDesktop": {
+    "loginUrl": "https://rphilipsen.nl/grayjay-jellyfin/login/?server=__SERVER_URL__",
+    "completionUrl": "https://rphilipsen.nl/grayjay-jellyfin/login/done/*",
+    "headersToFind": [
+      "Authorization"
+    ]
+  },
+  "settings": [
+    {
+      "variable": "maxQuality",
+      "name": "Maximum streaming quality",
+      "description": "The server converts a stream that is above this limit.",
+      "type": "Dropdown",
+      "default": "0",
+      "options": [
+        "Auto",
+        "1080p",
+        "720p",
+        "480p"
+      ]
+    },
+    {
+      "variable": "reportPlayback",
+      "name": "Report playback to server",
+      "description": "Keeps your watch progress the same on all Jellyfin clients.",
+      "type": "Boolean",
+      "default": "true"
+    }
+  ]
+}
