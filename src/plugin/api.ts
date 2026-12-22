@@ -29,7 +29,9 @@ export function serverFromSourceUrl(sourceUrl: string | undefined): string {
             throw new ScriptException(NO_SERVER_MESSAGE)
         }
         const server = value.replace(/\/+$/, "")
-        if (!server.toLowerCase().startsWith("https://") || server.length <= "https://".length) throw new ScriptException(NO_SERVER_MESSAGE)
+        // An address needs a host after "https://". "https:///x" has only a path.
+        const host = server.slice("https://".length)
+        if (!server.toLowerCase().startsWith("https://") || host === "" || host.startsWith("/")) throw new ScriptException(NO_SERVER_MESSAGE)
         return server
     }
     throw new ScriptException(NO_SERVER_MESSAGE)

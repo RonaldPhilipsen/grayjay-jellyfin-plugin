@@ -71,6 +71,8 @@ test("serverFromSourceUrl rejects a missing or unsafe server without showing the
         base + "?server=https%3A%2F%2F",
         base + "?server=https%3A%2F%2F%2F",
         base + "?server=https%3A%2F%2F%2F%2F",
+        base + "?server=https%3A%2F%2F%2Fx",
+        base + "?server=https:///x",
         base + "?server=%E0%A4%A",
     ]) {
         assert.throws(
