@@ -135,6 +135,43 @@ jobs:
           mv "$RUNNER_TEMP/SHA256SUMS" build/pages/SHA256SUMS
           sign_folder build/pages
 
+      # The release comes first: its tag reserves the version, so that a failed step later cannot
+      # leave this version to another commit. A second run for the same commit uses the same release.
+      - name: Create the release
+        env:
+          TOKEN: ${{ github.token }}
+          NOTES: ${{ needs.version.outputs.notes }}
+        run: |
+          API="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
+          AUTH="Authorization: token $TOKEN"
+          CODE=$(curl -sS -o "$RUNNER_TEMP/release.json" -w '%{http_code}' -H "$AUTH" "$API/releases/tags/$TAG")
+          if [ "$CODE" = 200 ]; then
+            # The tag endpoint gives the commit, also for an annotated tag.
+            SHA=$(curl -fsS -H "$AUTH" "$API/tags/$TAG" | jq -r '.commit.sha')
+            if [ "$SHA" != "$GITHUB_SHA" ]; then
+              echo "$TAG already belongs to another commit. Stop, so that this version keeps its content."
+              exit 1
+            fi
+            echo "$TAG already exists for this commit. Use that release."
+          elif [ "$CODE" = 404 ]; then
+            BODY=$(jq -n --arg tag "$TAG" --arg sha "$GITHUB_SHA" --arg notes "$NOTES" \
+              '{tag_name: $tag, target_commitish: $sha, name: $tag, body: $notes}')
+            curl -fsS -o "$RUNNER_TEMP/release.json" -X POST -H "$AUTH" -H "Content-Type: application/json" \
+              -d "$BODY" "$API/releases"
+          else
+            echo "Cannot read the release $TAG (HTTP $CODE)."
+            exit 1
+          fi
+          ID=$(jq -r '.id' "$RUNNER_TEMP/release.json")
+          for f in JellyfinConfig.json JellyfinScript.js JellyfinIcon.png SHA256SUMS SHA256SUMS.cosign.bundle cosign.pub; do
+            if jq -e --arg f "$f" 'any(.assets[]?; .name == $f)' "$RUNNER_TEMP/release.json" >/dev/null; then
+              echo "The release already has $f."
+              continue
+            fi
+            curl -fsS -o /dev/null -X POST -H "$AUTH" -F "attachment=@build/$f" "$API/releases/$ID/assets?name=$f"
+          done
+          echo "Released $TAG."
+
       - name: Publish to the release branch
         env:
           TOKEN: ${{ github.token }}
@@ -151,23 +188,6 @@ jobs:
           git add .
           git commit --quiet -m "chore(release): $TAG"
           git -c "http.extraheader=$AUTH" push --quiet --force "$REPO_URL" release:release
-
-      # The release creates the version tag on this commit, so semVersie counts from here next time.
-      - name: Create the release
-        env:
-          TOKEN: ${{ github.token }}
-          NOTES: ${{ needs.version.outputs.notes }}
-        run: |
-          API="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
-          BODY=$(jq -n --arg tag "$TAG" --arg sha "$GITHUB_SHA" --arg notes "$NOTES" \
-            '{tag_name: $tag, target_commitish: $sha, name: $tag, body: $notes}')
-          ID=$(curl -fsS -X POST -H "Authorization: token $TOKEN" -H "Content-Type: application/json" \
-            -d "$BODY" "$API/releases" | jq -r '.id')
-          for f in JellyfinConfig.json JellyfinScript.js JellyfinIcon.png SHA256SUMS SHA256SUMS.cosign.bundle cosign.pub; do
-            curl -fsS -o /dev/null -X POST -H "Authorization: token $TOKEN" \
-              -F "attachment=@build/$f" "$API/releases/$ID/assets?name=$f"
-          done
-          echo "Released $TAG."
 
       - name: Keep the pages as an artifact
         uses: actions/upload-artifact@v3
