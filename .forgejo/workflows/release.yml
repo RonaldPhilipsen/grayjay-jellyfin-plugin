@@ -64,18 +64,6 @@ jobs:
       - name: Install dependencies
         run: aube ci
 
-      - name: Lint
-        run: aube run lint
-
-      - name: Make sure that the format is correct
-        run: aube run format:check
-
-      - name: Make sure that the types are correct
-        run: aube run typecheck
-
-      - name: Test
-        run: aube run test
-
       # The build turns RELEASE_VERSION into the whole number that Grayjay needs, for example 0.1.0 into 1000.
       - name: Build
         env:

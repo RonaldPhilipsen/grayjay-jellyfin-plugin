@@ -1,0 +1,106 @@
+name: Check
+
+# Runs the same checks as the release job on each pull request, so that a merge cannot break the release.
+on:
+  pull_request:
+
+# A new push to the pull request cancels the check of the older push.
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # semVersie uses the title of the squash commit, so the title decides the release.
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make sure that the title is a conventional commit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! printf '%s\n' "$TITLE" | grep -Eq '^(feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert)(\([a-z0-9-]+\))?!?: .+'; then
+            echo "The title is not a conventional commit, for example \"fix: stop the poll after a login\"."
+            exit 1
+          fi
+
+      # semVersie needs the tags and the history.
+      - name: Check out the code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A dry run: on a pull request, semVersie only calculates the version from the title and the
+      # commits of the pull request. The workflow makes no tag and no release.
+      - name: Calculate the version of the merge
+        id: semversie
+        uses: RonaldPhilipsen/semVersie@d9fb879058f41166c1b18f7974eaed5620dd596b # v2.3.6
+
+      - name: Show the release of the merge
+        env:
+          RELEASE: ${{ steps.semversie.outputs.release }}
+          TAG: ${{ steps.semversie.outputs.tag }}
+          NOTES: ${{ steps.semversie.outputs.release-notes }}
+        run: |
+          if [ "$RELEASE" = "true" ]; then
+            echo "The merge makes release $TAG. The release notes:"
+            printf '%s\n' "$NOTES"
+          else
+            echo "The merge makes no release."
+          fi
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # mise installs Node.js, aube, oxlint, and oxfmt in the versions that mise.toml names.
+      - name: Set up the tools
+        uses: https://github.com/jdx/mise-action@v5
+
+      - name: Use https for the type package
+        run: git config --global url."https://gitlab.com/".insteadOf "ssh://git@gitlab.com/"
+
+      - name: Install dependencies
+        run: aube ci
+
+      - name: Lint
+        run: aube run lint
+
+      - name: Make sure that the format is correct
+        run: aube run format:check
+
+      - name: Make sure that the types are correct
+        run: aube run typecheck
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # mise installs Node.js, aube, oxlint, and oxfmt in the versions that mise.toml names.
+      - name: Set up the tools
+        uses: https://github.com/jdx/mise-action@v5
+
+      - name: Use https for the type package
+        run: git config --global url."https://gitlab.com/".insteadOf "ssh://git@gitlab.com/"
+
+      - name: Install dependencies
+        run: aube ci
+
+      - name: Test
+        run: aube run test
+
+      # Example addresses: the build only proves that it works.
+      - name: Build
+        env:
+          PLUGIN_URL: https://www.example.org/jellyfin/plugin
+          PAGES_URL: https://www.example.org/jellyfin
+          ALLOW_URLS: __SERVER_HOST__
+        run: aube run build

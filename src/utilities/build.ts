@@ -120,7 +120,12 @@ async function bundlePage(entry: string): Promise<string> {
 }
 
 /** Writes the install page, the login page, and the done page into `outDir`. */
-export async function buildPages(outDir: string, env: Required<Pick<BuildEnv, "PLUGIN_URL" | "PAGES_URL">>, version: number, options: { allowHttp?: boolean } = {}): Promise<void> {
+export async function buildPages(
+    outDir: string,
+    env: Required<Pick<BuildEnv, "PLUGIN_URL" | "PAGES_URL">>,
+    version: number,
+    options: { allowHttp?: boolean } = {},
+): Promise<void> {
     const { pluginUrl, pagesUrl } = readAddresses(env, options.allowHttp ?? false)
     const site = siteName(pagesUrl)
     const values: Record<string, string> = {
