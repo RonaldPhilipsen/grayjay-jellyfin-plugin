@@ -160,7 +160,7 @@ For the upload, set these values too:
 
 - `PAGES_S3_URI`: the bucket and the folder for the pages, with a slash at the end, for example `my-bucket/jellyfin/`. To use the whole bucket, give only the bucket, for example `my-bucket/`. `PAGES_URL` must be the public address of that folder. If a proxy serves the bucket under a path, that path can differ from the folder.
 - `PLUGIN_S3_URI`: optional. The bucket and the folder of `PLUGIN_URL`, for example `my-bucket/jellyfin/plugin/`. If you set it, `PLUGIN_URL` must be the public address of that folder, for example `https://www.example.org/jellyfin/plugin`.
-- `S3_ENDPOINT`: the address of the S3 server. Leave it empty for Amazon S3.
+- `S3_ENDPOINT`: the address of the S3 server, for example `https://s3.example.org`. You must set it. For Amazon S3, use the endpoint of your region, for example `https://s3.eu-west-1.amazonaws.com`. The upload uses path-style addresses.
 - `S3_REGION`: optional. The default is `us-east-1`.
 - The secrets `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`.
 

@@ -40,6 +40,10 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       # renovate: datasource=github-releases depName=sigstore/cosign
       COSIGN_VERSION: "3.0.5"
+      # The sha256 of each cosign download, from cosign_checksums.txt of the same release. Renovate
+      # does not change these: after a version change, copy the new values from that file.
+      COSIGN_SHA256_AMD64: db15cc99e6e4837daabab023742aaddc3841ce57f193d11b7c3e06c8003642b2
+      COSIGN_SHA256_ARM64: d098f3168ae4b3aa70b4ca78947329b953272b487727d1722cb3cb098a1a20ab
     steps:
       - name: Check out the code
         uses: actions/checkout@v4
@@ -82,20 +86,19 @@ jobs:
           SIGNING_PRIVATE_KEY: ${{ secrets.SIGNING_PRIVATE_KEY }}
         run: sh sign.sh "build/$SCRIPT" build/JellyfinConfig.json
 
-      # The job does not run as root, so cosign goes into the home folder. The checksum list of the
-      # cosign release must name the downloaded file, or the step stops.
+      # The job does not run as root, so cosign goes into the home folder. The download must have the
+      # pinned sha256, or the step stops.
       - name: Install cosign
         run: |
           case "$(uname -m)" in
-            x86_64) BIN=cosign-linux-amd64 ;;
-            aarch64) BIN=cosign-linux-arm64 ;;
+            x86_64) BIN=cosign-linux-amd64 SUM=$COSIGN_SHA256_AMD64 ;;
+            aarch64) BIN=cosign-linux-arm64 SUM=$COSIGN_SHA256_ARM64 ;;
             *) echo "No cosign build for $(uname -m)"; exit 1 ;;
           esac
           BASE="https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}"
           cd "$RUNNER_TEMP"
-          curl -fsSL -o "$BIN" "$BASE/$BIN"
-          curl -fsSL -o cosign_checksums.txt "$BASE/cosign_checksums.txt"
-          grep "[[:space:]]$BIN\$" cosign_checksums.txt | sha256sum -c -
+          curl -fsSL --max-time 300 -o "$BIN" "$BASE/$BIN"
+          echo "$SUM  $BIN" | sha256sum -c -
           mkdir -p "$HOME/.local/bin"
           install -m 0755 "$BIN" "$HOME/.local/bin/cosign"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -137,10 +140,10 @@ jobs:
         run: |
           API="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
           AUTH="Authorization: token $TOKEN"
-          CODE=$(curl -sS -o "$RUNNER_TEMP/release.json" -w '%{http_code}' -H "$AUTH" "$API/releases/tags/$TAG")
+          CODE=$(curl -sS --max-time 60 -o "$RUNNER_TEMP/release.json" -w '%{http_code}' -H "$AUTH" "$API/releases/tags/$TAG")
           if [ "$CODE" = 200 ]; then
             # The tag endpoint gives the commit, also for an annotated tag.
-            SHA=$(curl -fsS -H "$AUTH" "$API/tags/$TAG" | jq -r '.commit.sha')
+            SHA=$(curl -fsS --max-time 60 -H "$AUTH" "$API/tags/$TAG" | jq -r '.commit.sha')
             if [ "$SHA" != "$GITHUB_SHA" ]; then
               echo "$TAG already belongs to another commit. Stop, so that this version keeps its content."
               exit 1
@@ -149,7 +152,7 @@ jobs:
           elif [ "$CODE" = 404 ]; then
             BODY=$(jq -n --arg tag "$TAG" --arg sha "$GITHUB_SHA" --arg notes "$NOTES" \
               '{tag_name: $tag, target_commitish: $sha, name: $tag, body: $notes}')
-            curl -fsS -o "$RUNNER_TEMP/release.json" -X POST -H "$AUTH" -H "Content-Type: application/json" \
+            curl -fsS --max-time 60 -o "$RUNNER_TEMP/release.json" -X POST -H "$AUTH" -H "Content-Type: application/json" \
               -d "$BODY" "$API/releases"
           else
             echo "Cannot read the release $TAG (HTTP $CODE)."
@@ -161,7 +164,7 @@ jobs:
               echo "The release already has $f."
               continue
             fi
-            curl -fsS -o /dev/null -X POST -H "$AUTH" -F "attachment=@build/$f" "$API/releases/$ID/assets?name=$f"
+            curl -fsS --max-time 300 -o /dev/null -X POST -H "$AUTH" -F "attachment=@build/$f" "$API/releases/$ID/assets?name=$f"
           done
           echo "Released $TAG."
 
@@ -202,17 +205,15 @@ jobs:
 
   # Uploads the pages and the plugin files to an S3 bucket, so that users need no access to the git
   # repository. The job runs only if the variable PAGES_S3_URI is set. It needs a runner with the label
-  # site-runner that can reach the S3 server.
+  # site-runner that can reach the S3 server. curl signs the requests itself (--aws-sigv4), so the job
+  # downloads no S3 tool.
   upload:
     needs: release
     if: vars.PAGES_S3_URI != ''
     runs-on: site-runner
     env:
-      # The credentials come from the repository secrets. Never print them.
-      AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
       # The S3 server may need some region name. Set the S3_REGION variable to change it.
-      AWS_DEFAULT_REGION: ${{ vars.S3_REGION || 'us-east-1' }}
+      S3_REGION: ${{ vars.S3_REGION || 'us-east-1' }}
       S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
       PAGES_S3_URI: ${{ vars.PAGES_S3_URI }}
       PLUGIN_S3_URI: ${{ vars.PLUGIN_S3_URI }}
@@ -229,41 +230,62 @@ jobs:
           name: plugin
           path: plugin
 
-      # The official AWS CLI v2 installer. The job does not run as root, so the CLI goes into the home folder.
-      - name: Install the AWS CLI
+      # The jobs run without root, so the step cannot install tools. The job image must have them.
+      - name: Make sure that curl exists and that the S3 settings are valid
         run: |
-          if ! command -v aws >/dev/null 2>&1; then
-            curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o "$RUNNER_TEMP/awscliv2.zip"
-            unzip -q "$RUNNER_TEMP/awscliv2.zip" -d "$RUNNER_TEMP"
-            "$RUNNER_TEMP/aws/install" --install-dir "$HOME/.local/aws-cli" --bin-dir "$HOME/.local/bin"
-            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-            export PATH="$HOME/.local/bin:$PATH"
-          fi
-          aws --version
-
-      # No --delete: a wrong value must not remove other files of the bucket. No cache, so that a new
-      # page or configuration never meets an old script.
-      - name: Upload the pages
-        run: |
-          case "$PAGES_S3_URI" in
-            ?*/*) ;;
-            *) echo "PAGES_S3_URI must name a bucket and end in a slash, for example my-bucket/ or my-bucket/jellyfin/"; exit 1 ;;
-          esac
-          if [ -n "$S3_ENDPOINT" ]; then set -- --endpoint-url "$S3_ENDPOINT"; fi
-          aws s3 sync pages "s3://$PAGES_S3_URI" --cache-control no-cache "$@"
-
-      # The configuration goes last, so that it never points to a script that is not there yet.
-      - name: Upload the plugin files
-        if: env.PLUGIN_S3_URI != ''
-        run: |
-          case "$PLUGIN_S3_URI" in
-            ?*/*) ;;
-            *) echo "PLUGIN_S3_URI must name a bucket and end in a slash, for example my-bucket/plugin/"; exit 1 ;;
-          esac
-          if [ -n "$S3_ENDPOINT" ]; then set -- --endpoint-url "$S3_ENDPOINT"; fi
-          DEST="s3://${PLUGIN_S3_URI%/}"
-          # The script goes first and the configuration last, so that the configuration never names a missing script.
-          SCRIPT=$(cd plugin && ls JellyfinScript-*.js)
-          for f in "$SCRIPT" JellyfinIcon.png cosign.pub SHA256SUMS SHA256SUMS.cosign.bundle JellyfinConfig.json; do
-            aws s3 cp "plugin/$f" "$DEST/$f" --cache-control no-cache "$@"
+          command -v curl >/dev/null 2>&1 || { echo "The job image has no curl. Use an image that has it."; exit 1; }
+          [ -n "$S3_ENDPOINT" ] || { echo "Set the variable S3_ENDPOINT, for example https://s3.example.org"; exit 1; }
+          # A URI names a bucket and a folder, or the bucket root with a slash: my-bucket/ or my-bucket/jellyfin/
+          for uri in "$PAGES_S3_URI" ${PLUGIN_S3_URI:+"$PLUGIN_S3_URI"}; do
+            case "$uri" in
+              ?*/*) ;;
+              *) echo "An S3 URI must name a bucket and end in a slash, for example my-bucket/ or my-bucket/jellyfin/"; exit 1 ;;
+            esac
           done
+
+      # No delete: a wrong value must not remove other files of the bucket. No cache, so that a new
+      # page or configuration never meets an old script. Only this step gets the S3 secrets.
+      - name: Upload the pages and the plugin files
+        env:
+          # The credentials come from the repository secrets. Never print them.
+          S3_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+        run: |
+          # Uploads one file. The key and the secret go to curl through a config file on stdin,
+          # so that they never appear in the list of processes.
+          s3_put() {
+            case "$1" in
+              *.html) type="text/html; charset=utf-8" ;;
+              *.js) type="application/javascript" ;;
+              *.json | *.bundle) type="application/json" ;;
+              *.png) type="image/png" ;;
+              *) type="text/plain; charset=utf-8" ;;
+            esac
+            printf 'user = "%s:%s"\n' "$S3_KEY_ID" "$S3_SECRET" | curl -fsS --max-time 300 --config - \
+              --aws-sigv4 "aws:amz:$S3_REGION:s3" \
+              -H "Content-Type: $type" -H "Cache-Control: no-cache" \
+              --upload-file "$1" "${S3_ENDPOINT%/}/$2" -o /dev/null
+            echo "Uploaded $2"
+          }
+
+          # The signature files go last, so that the checksums never name a page that is not there yet.
+          DEST="${PAGES_S3_URI%/}"
+          (
+            cd pages
+            find . -type f ! -name 'SHA256SUMS*' ! -name cosign.pub | sed 's#^\./##' | sort | while read -r f; do
+              s3_put "$f" "$DEST/$f"
+            done
+            for f in SHA256SUMS cosign.pub SHA256SUMS.cosign.bundle; do
+              s3_put "$f" "$DEST/$f"
+            done
+          )
+
+          # The script goes first and the configuration last, so that the configuration never names a missing script.
+          if [ -n "$PLUGIN_S3_URI" ]; then
+            DEST="${PLUGIN_S3_URI%/}"
+            cd plugin
+            SCRIPT=$(ls JellyfinScript-*.js)
+            for f in "$SCRIPT" JellyfinIcon.png cosign.pub SHA256SUMS SHA256SUMS.cosign.bundle JellyfinConfig.json; do
+              s3_put "$f" "$DEST/$f"
+            done
+          fi
