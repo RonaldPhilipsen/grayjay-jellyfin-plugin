@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises"
 import { networkInterfaces } from "node:os"
 import { execFileSync } from "node:child_process"
 
+// Set PORT to use another port, for example when another program uses 8080.
 const PORT = Number(process.env["PORT"] ?? 8080)
 const FILES: Record<string, string> = {
     "JellyfinScript.js": "application/javascript",
@@ -11,9 +12,9 @@ const FILES: Record<string, string> = {
 }
 
 const PAGES: Record<string, string> = {
-    jellyfin: "pages/index.html",
-    "jellyfin/login": "pages/login/index.html",
-    "jellyfin/login/done": "pages/login/done/index.html",
+    "grayjay-jellyfin": "pages/index.html",
+    "grayjay-jellyfin/login": "pages/login/index.html",
+    "grayjay-jellyfin/login/done": "pages/login/done/index.html",
 }
 
 function localAddress(): string {
@@ -27,8 +28,9 @@ function localAddress(): string {
 
 // This server serves both the plugin files and the pages. The build accepts http only in dev mode.
 process.env["JELLYFIN_DEV"] = "1"
-process.env["PLUGIN_URL"] = `http://${localAddress()}:${PORT}`
-process.env["PAGES_URL"] = `http://${localAddress()}:${PORT}/jellyfin`
+const address = `http://${localAddress()}:${PORT}`
+process.env["PLUGIN_URL"] = address
+process.env["PAGES_URL"] = `${address}/grayjay-jellyfin`
 execFileSync("node", ["src/utilities/build.ts"], { stdio: "inherit" })
 
 createServer(async (req, res) => {

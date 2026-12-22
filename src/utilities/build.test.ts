@@ -124,6 +124,23 @@ test("each page has the Content Security Policy", async () => {
     }
 })
 
+test("buildPages keeps a quote in an address inside the page script", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "jellyfin-pages-"))
+    try {
+        await buildPages(dir, { PLUGIN_URL: 'https://plugin.test/a"b\u2028c', PAGES_URL: 'https://pages.test/x"y' }, 2)
+        for (const name of ["index.html", "login/index.html"]) {
+            const html = readFileSync(join(dir, name), "utf-8")
+            const script = /<script>([\s\S]*)<\/script>/.exec(html)?.[1] ?? ""
+            assert.ok(script.length > 0, name)
+            assert.doesNotThrow(() => new vm.Script(script), name)
+        }
+        const login = readFileSync(join(dir, "login/index.html"), "utf-8")
+        assert.ok(login.includes('"https://pages.test/x\\"y/login/done"'))
+    } finally {
+        rmSync(dir, { recursive: true, force: true })
+    }
+})
+
 test("inlineScript puts the script in the page and refuses a closing script tag", () => {
     assert.equal(inlineScript("<script><!--SCRIPT--></script>", "a = '$&'"), "<script>a = '$&'</script>")
     assert.throws(() => inlineScript("<script><!--SCRIPT--></script>", 'x = "</script>"'), /closing script tag/)

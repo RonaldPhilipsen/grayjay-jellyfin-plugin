@@ -136,19 +136,28 @@ export async function buildPages(
         __SITE_NAME__: site.name,
         __SITE_END__: site.end,
     }
-    const fill = (text: string): string => text.replace(/__(PLUGIN_URL|PAGES_URL|VERSION|SITE_URL|SITE_NAME|SITE_END)__/g, (name) => values[name] ?? name)
+    const fill = (text: string, escape: (value: string) => string): string =>
+        text.replace(/__(PLUGIN_URL|PAGES_URL|VERSION|SITE_URL|SITE_NAME|SITE_END)__/g, (name) => {
+            const value = values[name]
+            return value === undefined ? name : escape(value)
+        })
+    // The page scripts have each placeholder inside a string in double quotes.
+    const inScript = (value: string): string => JSON.stringify(value).slice(1, -1).replaceAll("<", "\\u003c")
+    const inHtml = (value: string): string => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
     const read = (name: string): string => readFileSync(fileURLToPath(new URL("../pages/" + name, import.meta.url)), "utf-8")
     const css = read("style.css")
-    const page = (name: string): string => inlineStyle(read(name), css)
+    // Each part gets its values before the inline step, so that a value is never filled in twice.
+    const page = (name: string): string => fill(inlineStyle(read(name), css), inHtml)
+    const script = async (entry: string): Promise<string> => fill(await bundlePage(entry), inScript)
     const pages: [string, string][] = [
-        ["index.html", inlineScript(page("install.html"), await bundlePage("install.entry.ts"))],
-        ["login/index.html", inlineScript(page("login.html"), await bundlePage("login.entry.ts"))],
+        ["index.html", inlineScript(page("install.html"), await script("install.entry.ts"))],
+        ["login/index.html", inlineScript(page("login.html"), await script("login.entry.ts"))],
         ["login/done/index.html", page("done.html")],
     ]
     for (const [path, html] of pages) {
         const file = join(outDir, path)
         mkdirSync(dirname(file), { recursive: true })
-        writeFileSync(file, fill(html))
+        writeFileSync(file, html)
     }
 }
 

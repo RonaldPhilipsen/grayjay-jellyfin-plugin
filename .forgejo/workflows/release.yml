@@ -243,8 +243,8 @@ jobs:
       - name: Upload the pages
         run: |
           case "$PAGES_S3_URI" in
-            ?*/?*) ;;
-            *) echo "PAGES_S3_URI must name a bucket and a folder, for example my-bucket/jellyfin/"; exit 1 ;;
+            ?*/*) ;;
+            *) echo "PAGES_S3_URI must name a bucket and end in a slash, for example my-bucket/ or my-bucket/jellyfin/"; exit 1 ;;
           esac
           if [ -n "$S3_ENDPOINT" ]; then set -- --endpoint-url "$S3_ENDPOINT"; fi
           aws s3 sync pages "s3://$PAGES_S3_URI" --cache-control no-cache "$@"
@@ -254,8 +254,8 @@ jobs:
         if: env.PLUGIN_S3_URI != ''
         run: |
           case "$PLUGIN_S3_URI" in
-            ?*/?*) ;;
-            *) echo "PLUGIN_S3_URI must name a bucket and a folder, for example my-bucket/jellyfin/plugin/"; exit 1 ;;
+            ?*/*) ;;
+            *) echo "PLUGIN_S3_URI must name a bucket and end in a slash, for example my-bucket/plugin/"; exit 1 ;;
           esac
           if [ -n "$S3_ENDPOINT" ]; then set -- --endpoint-url "$S3_ENDPOINT"; fi
           DEST="s3://${PLUGIN_S3_URI%/}"

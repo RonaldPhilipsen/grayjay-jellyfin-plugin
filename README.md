@@ -121,7 +121,7 @@ The website must serve these addresses:
 
 A redirect to the same address with a trailing slash is permitted.
 
-To try the plugin on your own network, run `aube run dev`. This command builds the plugin and serves the `build` folder on port 8080. To use another port, set the variable `PORT`. The command sets `PLUGIN_URL` and `PAGES_URL` for you with the address of your computer on the network. It serves the pages at `/jellyfin/` on the same port, so you need no website. In this mode, the build accepts `http` addresses.
+To try the plugin on your own network, run `aube run dev`. This command builds the plugin and serves the `build` folder on port 8080. To use another port, set the variable `PORT`. The command sets `PLUGIN_URL` and `PAGES_URL` for you with the address of your computer on the network. It serves the pages at `/grayjay-jellyfin/` on the same port, so you need no website. In this mode, the build accepts `http` addresses.
 
 ## Make a signing key
 
@@ -158,7 +158,7 @@ The workflow needs these settings in the repository:
 
 For the upload, set these values too:
 
-- `PAGES_S3_URI`: the bucket and the folder of `PAGES_URL`, for example `my-bucket/jellyfin/`. The folder name must match the path of `PAGES_URL`.
+- `PAGES_S3_URI`: the bucket and the folder for the pages, with a slash at the end, for example `my-bucket/jellyfin/`. To use the whole bucket, give only the bucket, for example `my-bucket/`. `PAGES_URL` must be the public address of that folder. If a proxy serves the bucket under a path, that path can differ from the folder.
 - `PLUGIN_S3_URI`: optional. The bucket and the folder of `PLUGIN_URL`, for example `my-bucket/jellyfin/plugin/`. If you set it, `PLUGIN_URL` must be the public address of that folder, for example `https://www.example.org/jellyfin/plugin`.
 - `S3_ENDPOINT`: the address of the S3 server. Leave it empty for Amazon S3.
 - `S3_REGION`: optional. The default is `us-east-1`.
