@@ -1,0 +1,29 @@
+{
+    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+    "extends": ["config:best-practices", "customManagers:githubActionsVersions"],
+    "packageRules": [
+        {
+            "description": ["Auto-merge non-major updates from my own packages"],
+            "matchPackageNames": ["ghcr.io/ronaldphilipsen/**", "ronaldphilipsen/**"],
+            "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+            "automerge": true
+        },
+        {
+            "description": ["Forgejo does not support the artifact actions from version 4"],
+            "matchPackageNames": ["actions/upload-artifact", "actions/download-artifact"],
+            "allowedVersions": "<4"
+        },
+        {
+            "description": ["Renovate cannot update aube-lock.yaml, so npm updates wait for approval on the dashboard"],
+            "matchManagers": ["npm"],
+            "rangeStrategy": "replace",
+            "dependencyDashboardApproval": true,
+            "prBodyNotes": ["Run `aube install` on this branch and commit `aube-lock.yaml` before you merge."]
+        },
+        {
+            "description": ["Renovate cannot update the checksums of cosign"],
+            "matchPackageNames": ["sigstore/cosign"],
+            "prBodyNotes": ["Copy the new `COSIGN_SHA256_*` values from `cosign_checksums.txt` of this release before you merge."]
+        }
+    ]
+}
