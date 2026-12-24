@@ -25,7 +25,7 @@ jobs:
 
       # semVersie needs the tags and the history.
       - name: Check out the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -53,13 +53,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
       # mise installs Node.js, aube, oxlint, and oxfmt in the versions that mise.toml names.
       - name: Set up the tools
-        uses: https://github.com/jdx/mise-action@v5
+        uses: https://github.com/jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
 
       - name: Use https for the type package
         run: git config --global url."https://gitlab.com/".insteadOf "ssh://git@gitlab.com/"
@@ -80,13 +80,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
       # mise installs Node.js, aube, oxlint, and oxfmt in the versions that mise.toml names.
       - name: Set up the tools
-        uses: https://github.com/jdx/mise-action@v5
+        uses: https://github.com/jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
 
       - name: Use https for the type package
         run: git config --global url."https://gitlab.com/".insteadOf "ssh://git@gitlab.com/"

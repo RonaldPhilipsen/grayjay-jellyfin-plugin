@@ -22,7 +22,7 @@ jobs:
       notes: ${{ steps.semversie.outputs.release-notes }}
     steps:
       - name: Check out the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -46,14 +46,14 @@ jobs:
       COSIGN_SHA256_ARM64: d098f3168ae4b3aa70b4ca78947329b953272b487727d1722cb3cb098a1a20ab
     steps:
       - name: Check out the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # The later git commands pass the token themselves.
           persist-credentials: false
 
       # mise installs Node.js, aube, oxlint, and oxfmt in the versions that mise.toml names.
       - name: Set up the tools
-        uses: https://github.com/jdx/mise-action@v5
+        uses: https://github.com/jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
 
       # The jobs run without root, so the step cannot install tools. The job image must have them.
       - name: Make sure that jq and openssl exist
@@ -175,7 +175,7 @@ jobs:
           git -c "http.extraheader=$AUTH" push --quiet --force "$REPO_URL" release:release
 
       - name: Keep the plugin files as an artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3.2.1
         with:
           name: plugin
           path: |
@@ -201,7 +201,7 @@ jobs:
       PLUGIN_S3_URI: ${{ vars.PLUGIN_S3_URI }}
     steps:
       - name: Get the plugin files
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@9bc31d5ccc31df68ecc42ccf4149144866c47d8a # v3.0.2
         with:
           name: plugin
           path: plugin
