@@ -8,7 +8,11 @@ type JellyfinChapter = { name: string; timeStart: number; timeEnd: number; type:
 /** `source` with the functions that the package lacks. */
 type JellyfinSource = typeof source & {
     getContentChapters?: (url: string) => JellyfinChapter[]
+    getUserHistory?: () => VideoPager
 }
+
+/** A video definition with the watch progress: a position in seconds and a Unix time. */
+type JellyfinHistoryVideoDef = IPlatformVideoDef & { readonly playbackTime: number; readonly playbackDate?: number }
 
 /** An audio source definition whose request modifier can use the login client. */
 type JellyfinAudioUrlSourceDef = Omit<IAudioUrlSourceDef, "requestModifier"> & {

@@ -37,6 +37,7 @@ export type BaseItem = {
     CommunityRating?: number
     Genres?: string[]
     Chapters?: ChapterInfo[]
+    UserData?: { PlaybackPositionTicks?: number; LastPlayedDate?: string }
 }
 
 export type ItemsResult = {

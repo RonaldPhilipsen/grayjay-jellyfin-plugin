@@ -11,6 +11,7 @@ The plugin works with any Jellyfin server that uses `https`. Each user chooses t
 - You can search your library.
 - The home feed shows what you can watch next.
 - The plugin reports your progress to the server. Your watch progress stays the same on all Jellyfin apps.
+- Grayjay can import your progress from the server when it starts. A video then resumes where you stopped in another Jellyfin app. To use this, turn on the history sync in the Grayjay settings of the source. The import does not move a position back.
 
 The plugin has two options in the Grayjay settings. "Maximum streaming quality" limits the quality of a stream. "Report playback to server" turns the progress reports on or off.
 
@@ -201,6 +202,7 @@ The automatic tests do not run the plugin in Grayjay. Before each release, do th
 6. Play a music track for 30 seconds.
 7. Open an album and play it. Make sure that the tracks play in the album order.
 8. Play an episode for about 4 minutes. Or seek past 10% of the runtime and play for 30 seconds. Jellyfin keeps no resume position for the first 5% of a title, so a shorter play leaves the list empty. Stop the playback. Open Jellyfin in a web browser. Make sure that the episode shows in Continue Watching.
+9. Turn on the history sync in the Grayjay settings of the source. Play another episode past 10% in the Jellyfin web client, and stop it. Close Grayjay fully and start it again. Open the episode. Make sure that it resumes where you stopped.
 
 If a step fails on one of the two platforms, write down the platform and the step.
 

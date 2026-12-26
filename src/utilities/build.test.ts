@@ -156,6 +156,7 @@ test("the bundle keeps every source function and has no helper code of the bundl
         "searchSuggestions",
         "getUserSubscriptions",
         "getUserPlaylists",
+        "getUserHistory",
         "getPlaybackTracker",
     ]) {
         assert.match(text, new RegExp("\\." + name + " = function"), name)

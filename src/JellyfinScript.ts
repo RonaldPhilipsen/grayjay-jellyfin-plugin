@@ -5,6 +5,7 @@ import type { ItemsResult } from "./types.ts"
 import { api, userId } from "./plugin/api.ts"
 import { channelContents, channelOf, channelPlaylists } from "./plugin/channels.ts"
 import { contentChapters, contentDetails, contentRecommendations } from "./plugin/details.ts"
+import { userHistory } from "./plugin/history.ts"
 import { homeFeed } from "./plugin/home.ts"
 import { artistsOrEmpty, isBlank, libraries, libraryOf, searchQuery } from "./plugin/library.ts"
 import { itemUrl, linkIs } from "./plugin/links.ts"
@@ -129,6 +130,10 @@ source.getUserSubscriptions = function (): string[] {
 
 source.getUserPlaylists = function (): string[] {
     return userPlaylists()
+}
+
+;(source as JellyfinSource).getUserHistory = function (): VideoPager {
+    return userHistory()
 }
 
 source.getPlaybackTracker = function (url: string): PlaybackTracker | null {
