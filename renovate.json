@@ -14,10 +14,9 @@
             "allowedVersions": "<4"
         },
         {
-            "description": ["Renovate cannot update aube-lock.yaml, so npm updates wait for approval on the dashboard"],
+            "description": ["Renovate cannot update aube-lock.yaml, so a person must do it before the merge"],
             "matchManagers": ["npm"],
             "rangeStrategy": "replace",
-            "dependencyDashboardApproval": true,
             "prBodyNotes": ["Run `aube install` on this branch and commit `aube-lock.yaml` before you merge."]
         },
         {
