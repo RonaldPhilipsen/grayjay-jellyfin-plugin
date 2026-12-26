@@ -18,7 +18,7 @@
         "@types/grayjay-source": "git+https://gitlab.com/kaidelorenzo/grayjay-plugin-types.git#e60d32f2019509c98b78224faa4e4b9092ba0ab9",
         "@types/node": "^26.0.0",
         "rolldown": "^1.5.1",
-        "typescript": "^5.8.2",
+        "typescript": "^7.0.0",
         "vitest": "^5.1.1"
     }
 }
