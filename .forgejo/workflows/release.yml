@@ -22,7 +22,7 @@ jobs:
       notes: ${{ steps.semversie.outputs.release-notes }}
     steps:
       - name: Check out the code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -46,7 +46,7 @@ jobs:
       COSIGN_SHA256_ARM64: d098f3168ae4b3aa70b4ca78947329b953272b487727d1722cb3cb098a1a20ab
     steps:
       - name: Check out the code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The later git commands pass the token themselves.
           persist-credentials: false
