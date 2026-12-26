@@ -39,7 +39,7 @@ jobs:
       TAG: ${{ needs.version.outputs.tag }}
       VERSION: ${{ needs.version.outputs.version }}
       # renovate: datasource=github-releases depName=sigstore/cosign
-      COSIGN_VERSION: "3.0.5"
+      COSIGN_VERSION: "3.1.7"
       # The sha256 of each cosign download, from cosign_checksums.txt of the same release. Renovate
       # does not change these: after a version change, copy the new values from that file.
       COSIGN_SHA256_AMD64: db15cc99e6e4837daabab023742aaddc3841ce57f193d11b7c3e06c8003642b2
