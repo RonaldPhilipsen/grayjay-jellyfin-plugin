@@ -29,7 +29,7 @@ jobs:
 
       - name: Calculate the version
         id: semversie
-        uses: RonaldPhilipsen/semVersie@d9fb879058f41166c1b18f7974eaed5620dd596b # v2.3.6
+        uses: RonaldPhilipsen/semVersie@f8edaf7530aa059375b5044d98689743e7a97446 # v2.4.1
 
   release:
     needs: version
