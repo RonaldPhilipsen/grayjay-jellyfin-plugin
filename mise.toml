@@ -1,6 +1,6 @@
 # Tools for this project. Run `mise install` to get them.
 [tools]
-node = "24"
+node = "26"
 aube = "2.13.0"
 oxlint = "1.98.0"
 oxfmt = "0.83.0"
