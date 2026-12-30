@@ -15,6 +15,8 @@ The plugin works with any Jellyfin server that uses `https`. Each user chooses t
 
 The plugin has two options in the Grayjay settings. "Maximum streaming quality" limits the quality of a stream. "Report playback to server" turns the progress reports on or off.
 
+If the server converts an HDR video, the result is 1080p at most, because few servers can convert 4K HDR in real time. A video that plays without conversion keeps its full resolution.
+
 The plugin supports only servers with `https`. The login window of Grayjay blocks requests to a server with plain `http`.
 
 ## Install the plugin

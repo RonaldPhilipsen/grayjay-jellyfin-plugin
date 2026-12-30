@@ -1,6 +1,6 @@
 // Playback set-up: the settings, the device profile, the playback info request, and the sign-in of a stream.
 
-import type { DeviceProfile, PlaybackInfoResponse } from "../types.ts"
+import type { CodecProfile, DeviceProfile, PlaybackInfoResponse } from "../types.ts"
 import { api, userId } from "./api.ts"
 import { BITRATES, DIRECT, STREAM_AUTH_WAY } from "./constants.ts"
 import { settings, state } from "./state.ts"
@@ -33,6 +33,26 @@ export function maxBitrate(): number {
     return index !== undefined && index >= 0 && index < BITRATES.length ? (BITRATES[index] ?? BITRATES[0] ?? 0) : (BITRATES[0] ?? 0)
 }
 
+/**
+ * A converted HDR video is 1080p at most, because few servers can tone-map 4K in real time (tone mapping makes HDR colors correct
+ * for SDR). `Container: "hls"` limits the rule to converted streams, so a direct stream keeps its full resolution.
+ * If the range type is unknown, `IsRequired` makes the server skip the rule.
+ */
+const HDR_CONVERSION_LIMIT: CodecProfile = {
+    Type: "Video",
+    Container: "hls",
+    SubContainer: "ts",
+    Codec: "h264",
+    ApplyConditions: [
+        { Condition: "NotEquals", Property: "VideoRangeType", Value: "SDR", IsRequired: true },
+        { Condition: "NotEquals", Property: "VideoRangeType", Value: "DOVIWithSDR", IsRequired: true },
+    ],
+    Conditions: [
+        { Condition: "LessThanEqual", Property: "Width", Value: "1920", IsRequired: false },
+        { Condition: "LessThanEqual", Property: "Height", Value: "1080", IsRequired: false },
+    ],
+}
+
 export function deviceProfile(platform: "desktop" | "android", maxBitrate: number): DeviceProfile {
     const direct = DIRECT[platform]
     return {
@@ -55,6 +75,7 @@ export function deviceProfile(platform: "desktop" | "android", maxBitrate: numbe
             },
             { Container: "ts", Type: "Audio", AudioCodec: "aac", Protocol: "hls", Context: "Streaming", MinSegments: "1", BreakOnNonKeyFrames: true },
         ],
+        CodecProfiles: [HDR_CONVERSION_LIMIT],
         SubtitleProfiles: [{ Format: "vtt", Method: "External" }],
     }
 }

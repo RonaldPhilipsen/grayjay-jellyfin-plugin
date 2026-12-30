@@ -110,3 +110,33 @@ test("the HLS profiles have MinSegments and BreakOnNonKeyFrames", () => {
         assert.equal(profile.BreakOnNonKeyFrames, true)
     }
 })
+
+test("a converted HDR video is 1080p at most on each platform", () => {
+    installStub()
+    for (const platform of ["desktop", "android"] as const) {
+        assert.deepEqual(deviceProfile(platform, 1).CodecProfiles, [
+            {
+                Type: "Video",
+                Container: "hls",
+                SubContainer: "ts",
+                Codec: "h264",
+                ApplyConditions: [
+                    { Condition: "NotEquals", Property: "VideoRangeType", Value: "SDR", IsRequired: true },
+                    { Condition: "NotEquals", Property: "VideoRangeType", Value: "DOVIWithSDR", IsRequired: true },
+                ],
+                Conditions: [
+                    { Condition: "LessThanEqual", Property: "Width", Value: "1920", IsRequired: false },
+                    { Condition: "LessThanEqual", Property: "Height", Value: "1080", IsRequired: false },
+                ],
+            },
+        ])
+    }
+})
+
+test("the HDR limit names the protocol, container, and codec of the video conversion", () => {
+    installStub()
+    const profile = deviceProfile("desktop", 1)
+    const conversion = profile.TranscodingProfiles.find((p) => p.Type === "Video")
+    const limit = profile.CodecProfiles[0]
+    assert.deepEqual([limit?.Container, limit?.SubContainer, limit?.Codec], [conversion?.Protocol, conversion?.Container, conversion?.VideoCodec])
+})

@@ -105,9 +105,27 @@ export type TranscodingProfile = {
     BreakOnNonKeyFrames?: boolean
 }
 
+export type ProfileCondition = {
+    Condition: "NotEquals" | "LessThanEqual"
+    Property: "VideoRangeType" | "Width" | "Height"
+    Value: string
+    IsRequired: boolean
+}
+
+/** Limits for a codec. `Conditions` apply if the source file matches all `ApplyConditions`. */
+export type CodecProfile = {
+    Type: "Video"
+    Container: string
+    SubContainer: string
+    Codec: string
+    ApplyConditions: ProfileCondition[]
+    Conditions: ProfileCondition[]
+}
+
 export type DeviceProfile = {
     MaxStreamingBitrate: number
     DirectPlayProfiles: DirectPlayProfile[]
     TranscodingProfiles: TranscodingProfile[]
+    CodecProfiles: CodecProfile[]
     SubtitleProfiles: { Format: string; Method: string }[]
 }
