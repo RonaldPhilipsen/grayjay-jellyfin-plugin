@@ -53,7 +53,7 @@ jobs:
 
       # mise installs Node.js, aube, oxlint, and oxfmt in the versions that mise.toml names.
       - name: Set up the tools
-        uses: https://github.com/jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        uses: https://github.com/jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
 
       # The jobs run without root, so the step cannot install tools. The job image must have them.
       - name: Make sure that jq and openssl exist
